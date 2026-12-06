@@ -9,13 +9,13 @@ export function PondDisc() {
     <section className="relative isolate overflow-x-clip pb-28 lg:pb-40" data-testid="home-pond-disc">
       <div className="shell">
         <Reveal className="mx-auto max-w-3xl">
-          <div className="group relative aspect-[4/3] w-full" data-testid="pond-disc-figure">
+          <div className="relative aspect-[4/3] w-full" data-testid="pond-disc-figure">
             <img
               src={DISC}
               alt="The Ichthys resting in a figure of eight on its handcrafted cream suede disc, shaped like a pond"
               loading="lazy"
               decoding="async"
-              className="absolute inset-0 h-full w-full object-contain [filter:drop-shadow(0_4px_5px_rgba(74,52,40,0.10))_drop-shadow(0_22px_26px_rgba(74,52,40,0.12))] transition-transform duration-[1800ms] ease-out group-hover:scale-[1.04]"
+              className="absolute inset-0 h-full w-full object-contain [filter:drop-shadow(0_4px_5px_rgba(74,52,40,0.10))_drop-shadow(0_22px_26px_rgba(74,52,40,0.12))]"
               data-testid="pond-disc-image"
             />
           </div>
