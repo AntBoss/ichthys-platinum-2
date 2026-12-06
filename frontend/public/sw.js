@@ -1,5 +1,5 @@
 /* Maison Zair service worker. Bump VERSION to roll caches on each release. */
-const VERSION = "mz-2026-12-04-1";
+const VERSION = "mz-2026-12-06-1";
 const CORE = `${VERSION}-core`;
 const PAGES = `${VERSION}-pages`;
 const ASSETS = `${VERSION}-assets`;
