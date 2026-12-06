@@ -1,6 +1,7 @@
 import { Reveal, MaskLine } from "@/components/Motion";
 
-const DISC = "https://customer-assets-eiarnc6j.emergentagent.net/job_ichthys-platinum--39qb730y/artifacts/9fe93691a0c254b5_suede%20disc%20pendant%20infinity.webp";
+// The owner's photograph of the suede disc, with its studio background removed so it rests on the page.
+const DISC = "/ornaments/pond-disc.webp";
 
 // The cream suede disc that accompanies the bracelet, set out like the sections above it.
 export function PondDisc() {
@@ -8,13 +9,13 @@ export function PondDisc() {
     <section className="relative isolate overflow-x-clip pb-28 lg:pb-40" data-testid="home-pond-disc">
       <div className="shell">
         <Reveal className="mx-auto max-w-3xl">
-          <div className="group relative aspect-[4/3] w-full overflow-hidden bg-porcelain" data-testid="pond-disc-figure">
+          <div className="group relative aspect-[4/3] w-full" data-testid="pond-disc-figure">
             <img
               src={DISC}
               alt="The Ichthys resting in a figure of eight on its handcrafted cream suede disc, shaped like a pond"
               loading="lazy"
               decoding="async"
-              className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1800ms] ease-out group-hover:scale-[1.04]"
+              className="absolute inset-0 h-full w-full object-contain transition-transform duration-[1800ms] ease-out group-hover:scale-[1.04]"
               data-testid="pond-disc-image"
             />
           </div>
