@@ -1,9 +1,12 @@
+import { useEffect, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import { mediaUrl } from "@/lib/site";
 import { ClipReveal, MaskLine, Reveal } from "@/components/Motion";
 import { Ornament } from "@/components/Ornament";
 import { DiamondNotes } from "@/pages/home/DiamondNotes";
 
 function Shot({ it, ratio, priority = false }) {
+  if (it.video) return <VideoShot it={it} ratio={ratio} />;
   const zoom = Number(it.zoom) || 1;
   return (
     <figure className={`group relative w-full overflow-hidden ${it.contain ? "bg-porcelain" : it.dark ? "bg-ink" : "bg-[#F4EBEB]"} ${ratio}`}>
@@ -18,6 +21,55 @@ function Shot({ it, ratio, priority = false }) {
         />
       </div>
     </figure>
+  );
+}
+
+// A silent film that plays once when it scrolls into view, then rests on its final frame.
+function VideoShot({ it, ratio }) {
+  const ref = useRef(null);
+  const [ended, setEnded] = useState(false);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      v.play().catch(() => setEnded(true));
+    }, { threshold: 0.45 });
+    io.observe(v);
+    return () => io.disconnect();
+  }, []);
+  const replay = () => {
+    const v = ref.current;
+    if (!v) return;
+    v.currentTime = 0;
+    setEnded(false);
+    v.play().catch(() => setEnded(true));
+  };
+  return (
+    <>
+      <figure className={`relative w-full overflow-hidden bg-[#F4EBEB] ${ratio}`}>
+        <video
+          ref={ref}
+          src={mediaUrl(it.video)}
+          muted
+          playsInline
+          preload="auto"
+          disablePictureInPicture
+          aria-label={it.alt}
+          onEnded={() => setEnded(true)}
+          className="h-full w-full object-cover"
+          style={{ objectPosition: it.focus || "50% 50%" }}
+          data-testid="creation-video"
+        />
+      </figure>
+      <div className="mt-5 flex justify-center">
+        <button type="button" onClick={replay} className={`inline-flex items-center gap-2 text-[0.66rem] uppercase tracking-[0.26em] text-ink transition-colors hover:text-bordeaux ${ended ? "opacity-100" : "opacity-60"}`} data-testid="creation-video-replay">
+          <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.2} /> Restart
+        </button>
+      </div>
+    </>
   );
 }
 
