@@ -29,7 +29,7 @@ const Rose = ({ id, left, top, w, h, settled, open, beat }) => {
   const swell = useMotionValue(1);
   useEffect(() => {
     if (!beat) return undefined;
-    const run = animate(swell, [1, 1.13, 0.97, 1.02, 1], { duration: 1.5, delay: Math.random() * 0.18, ease: "easeInOut", times: [0, 0.35, 0.65, 0.85, 1] });
+    const run = animate(swell, [null, 1.13, 0.97, 1.02, 1], { duration: 1.5, delay: Math.random() * 0.05, ease: [[0.2, 0.7, 0.4, 1], "easeInOut", "easeInOut", "easeOut"], times: [0, 0.3, 0.62, 0.84, 1] });
     return () => run.stop();
   }, [beat, swell]);
   return (
@@ -53,25 +53,26 @@ const Rose = ({ id, left, top, w, h, settled, open, beat }) => {
 };
 
 // A random, unhurried path for one falling leaf: it loosens, sways from side to side and turns as it drifts down.
-const fallPath = () => {
+const fallPath = (first) => {
   const dir = Math.random() < 0.5 ? -1 : 1;
   const sway = rand(14, 34);
   const turn = rand(120, 320) * dir;
   return {
     animate: {
       x: [0, dir * rand(2, 6), -dir * sway * 0.6, dir * sway, -dir * sway * 0.4, dir * rand(10, 40)],
-      y: [0, rand(3, 7), rand(45, 70), rand(95, 130), rand(150, 190), rand(210, 260)],
+      y: [0, rand(5, 10), rand(45, 70), rand(95, 130), rand(150, 190), rand(210, 260)],
       rotate: [0, dir * rand(6, 14), turn * 0.35, turn * 0.6, turn * 0.85, turn],
       opacity: [0.7, 0.75, 0.75, 0.7, 0.4, 0],
     },
-    transition: { duration: rand(5.5, 8.5), delay: rand(0, 0.7), ease: "easeInOut", times: [0, 0.08, 0.32, 0.55, 0.8, 1] },
+    // The first leaf lets go the instant it is touched; any companions follow a breath later.
+    transition: { duration: rand(5.5, 8.5), delay: first ? 0 : rand(0.08, 0.35), ease: "easeInOut", times: [0, 0.04, 0.3, 0.53, 0.78, 1] },
   };
 };
 
-function Leaf({ i, falling, onGone }) {
+function Leaf({ i, falling, first, onGone }) {
   const [l, t, w, h] = LEAVES[i];
   const path = useRef(null);
-  if (falling && !path.current) path.current = fallPath();
+  if (falling && !path.current) path.current = fallPath(first);
   return (
     <motion.img
       src={`/ornaments/leaf-${i}.webp`}
@@ -105,30 +106,44 @@ export function RoseFrame({ text }) {
   const reduce = useReducedMotion();
   const [settled, setSettled] = useState(false);
   const timer = useRef(null);
+  const entered = useRef(0);
   useEffect(() => () => { clearTimeout(timer.current); }, []);
   const onEnter = () => {
+    if (!entered.current) entered.current = performance.now();
     if (!timer.current) timer.current = setTimeout(() => setSettled(true), (DELAY + GROW + 1.6) * 1000);
   };
   const [open, setOpen] = useState(false);
   const [falling, setFalling] = useState(() => new Set());
+  const firsts = useRef(new Set());
   const [beat, setBeat] = useState(0);
   const [showHint, setShowHint] = useState(!hinted);
   const touch = useRef(false);
   const remaining = LEAVES.map((_, i) => i).filter((i) => !fallen.has(i));
+  // While the vine is still growing, only leaves that have already appeared can fall.
+  const shownLeaves = () => {
+    if (settled || reduce) return remaining;
+    const age = entered.current ? (performance.now() - entered.current) / 1000 : 0;
+    return remaining.filter((i) => age > DELAY + GROW * 0.6 * ((LEAVES[i][0] + LEAVES[i][2] / 2) / 100) + 0.6);
+  };
 
-  const dropLeaves = () => {
-    const pool = [...remaining].sort(() => Math.random() - 0.5);
-    const picks = pool.slice(0, Math.min(pool.length, 1 + Math.floor(Math.random() * 3)));
+  const dropLeaves = (pool) => {
+    const order = [...pool].sort(() => Math.random() - 0.5);
+    const picks = order.slice(0, Math.min(order.length, 1 + Math.floor(Math.random() * 3)));
     picks.forEach((i) => fallen.add(i));
+    firsts.current.add(picks[0]);
     setFalling((f) => new Set([...f, ...picks]));
   };
   const onTap = () => {
-    if (!settled) return;
+    const pool = shownLeaves();
+    if (!settled) {
+      clearTimeout(timer.current);
+      setSettled(true);
+    }
     hinted = true;
     setShowHint(false);
     if (touch.current) setOpen((o) => !o);
     if (!reduce) setBeat((b) => b + 1);
-    if (!reduce && remaining.length) dropLeaves();
+    if (!reduce && pool.length) dropLeaves(pool);
   };
   const onGone = (i) => {
     setFalling((f) => { const n = new Set(f); n.delete(i); return n; });
@@ -139,7 +154,7 @@ export function RoseFrame({ text }) {
       role="button"
       tabIndex={0}
       aria-label={`${text} Touch to let the leaves fall`}
-      className="relative mx-auto mt-2 w-fit cursor-pointer px-3 py-6 outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-bordeaux sm:px-10"
+      className="relative mx-auto mt-2 w-fit cursor-pointer touch-manipulation select-none px-3 py-6 outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-bordeaux sm:px-10"
       initial={reduce ? "shown" : "hidden"}
       whileInView="shown"
       onViewportEnter={onEnter}
@@ -153,7 +168,7 @@ export function RoseFrame({ text }) {
     >
       <motion.div className={box} variants={{ hidden: {}, shown: {}, open: {} }}>
         <motion.img src={VINE} alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async" className="h-full w-full max-w-none select-none" variants={grow} data-testid="rose-garland" />
-        {LEAVES.map((_, i) => ((!fallen.has(i) || falling.has(i)) ? <Leaf key={i} i={i} falling={falling.has(i)} onGone={onGone} /> : null))}
+        {LEAVES.map((_, i) => ((!fallen.has(i) || falling.has(i)) ? <Leaf key={i} i={i} falling={falling.has(i)} first={firsts.current.has(i)} onGone={onGone} /> : null))}
         {ROSES.map(([id, left, top, w, h]) => <Rose key={id} id={id} left={left} top={top} w={w} h={h} settled={settled} open={open && !reduce} beat={beat} />)}
       </motion.div>
       <p className="relative whitespace-nowrap font-display text-[1.6rem] italic text-bordeaux-deep [text-shadow:0_0_3px_#FAF8F4,0_0_6px_#FAF8F4,0_0_10px_#FAF8F4,0_0_16px_#FAF8F4,0_0_22px_#FAF8F4] sm:text-[2.1rem]" data-testid="craft-sentiment">{text}</p>
