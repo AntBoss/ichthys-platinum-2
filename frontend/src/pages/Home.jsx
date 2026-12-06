@@ -14,6 +14,7 @@ import { StoryOfTwoLines } from "@/pages/home/StoryOfTwoLines";
 import { BoxOpening } from "@/pages/home/BoxOpening";
 import { PersonalSignature } from "@/pages/home/PersonalSignature";
 import { Inscription } from "@/pages/home/Inscription";
+import { PondDisc } from "@/pages/home/PondDisc";
 import { RoseFrame } from "@/pages/home/RoseFrame";
 
 const MATERIALS = [
@@ -164,6 +165,7 @@ export default function Home() {
       <Marquee />
       <PersonalSignature />
       <Inscription />
+      <PondDisc />
       <Craft c={home} />
       <Packaging c={home} inscription={presentation.showInscription ? presentation.inscription : ""} />
       <Closing symbol={brand.symbol} signature={story.signature} />
