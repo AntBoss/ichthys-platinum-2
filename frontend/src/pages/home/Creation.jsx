@@ -3,6 +3,7 @@ import { ClipReveal, MaskLine, Reveal } from "@/components/Motion";
 import { Ornament } from "@/components/Ornament";
 import { DiamondNotes } from "@/pages/home/DiamondNotes";
 import { VideoMorph } from "@/pages/home/VideoMorph";
+import { DiamondLight } from "@/pages/home/DiamondLight";
 
 function Shot({ it, ratio, priority = false }) {
   if (it.video) return <VideoMorph it={it} />;
@@ -18,6 +19,7 @@ function Shot({ it, ratio, priority = false }) {
           className={`h-full w-full ${it.contain ? "object-contain mix-blend-multiply" : "object-cover"}`}
           style={{ objectPosition: it.focus || "50% 50%", transform: `scale(${zoom})`, transformOrigin: it.focus || "50% 50%" }}
         />
+        {it.light && <DiamondLight light={it.light} focus={it.focus} zoom={zoom} />}
       </div>
     </figure>
   );
