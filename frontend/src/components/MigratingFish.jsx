@@ -13,9 +13,9 @@ const MARK = "rgba(214, 138, 148, 0.42)";
 const FIN = "rgba(242, 200, 202, 0.24)";
 const FIN_INK = "rgba(112, 52, 60, 0.55)";
 const FLIGHT_ALPHA = 0.88;
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-const smooth = (p) => p * p * (3 - 2 * p);
-const rnd = (a, b) => a + Math.random() * (b - a);
+export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+export const smooth = (p) => p * p * (3 - 2 * p);
+export const rnd = (a, b) => a + Math.random() * (b - a);
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Half-width of the body along its length (0 = snout, 1 = root of the tail), as seen from above.
@@ -117,7 +117,7 @@ function drawFin(ctx, edgeOut, edgeIn, rays) {
   });
 }
 
-function drawKoi(ctx, k, ox, oy) {
+export function drawKoi(ctx, k, ox, oy) {
   const L = k.L;
   const W = L * 0.15;
   const ph = k.ph;
@@ -242,7 +242,7 @@ function drawKoi(ctx, k, ox, oy) {
 }
 
 // Bubbles: tiny inked rings with a glint, rising, wavering and fading like the water lines.
-function drawBubble(ctx, b, age, ox, oy) {
+export function drawBubble(ctx, b, age, ox, oy) {
   const p = age / b.life;
   const x = b.x - ox + Math.sin(age * b.wob + b.ph) * 2.2;
   const y = b.y - oy - b.rise * age;
@@ -263,7 +263,7 @@ function drawBubble(ctx, b, age, ox, oy) {
 }
 
 /* ---------- swimming ---------- */
-function steer(k, tx, ty, dt, wanderAmt) {
+export function steer(k, tx, ty, dt, wanderAmt) {
   const d = Math.hypot(tx - k.x, ty - k.y) || 1;
   const wander = (0.45 * Math.sin(k.age * 1.1 + k.seed) + 0.2 * Math.sin(k.age * 2.7 + k.seed * 2)) * wanderAmt;
   let diff = wrapAngle(Math.atan2(ty - k.y, tx - k.x) + wander - k.heading);
@@ -291,6 +291,26 @@ function toMigrate(k) {
   const p = pond();
   k.d0 = p ? Math.hypot(p.x - k.x, p.y - k.y) : 2000;
   k.vmax = clamp(k.d0 / 8, 340, 820) * k.cruise;
+  k.L0 = k.L;
+  k.shrink = 0;
+}
+
+// Shared swimming: eased speed, travelling body wave and fin flutter, the spine's path, bubbles.
+export function swim(k, want, dt, bubbles, t, busy) {
+  k.speed += (want - k.speed) * Math.min(1, dt * 1.2);
+  k.x += Math.cos(k.heading) * k.speed * dt;
+  k.y += Math.sin(k.heading) * k.speed * dt;
+  k.ph += dt * (4 + k.speed / 70);
+  k.fl += dt * (3.2 + k.speed / 160);
+  record(k);
+  // A trickle of bubbles: livelier while dancing and travelling, sparse once settled.
+  if (t > k.bubbleAt) {
+    k.bubbleAt = t + (busy ? rnd(0.12, 0.32) : rnd(0.9, 1.8));
+    const n = Math.random() < 0.3 ? 2 : 1;
+    for (let i = 0; i < n; i += 1) {
+      bubbles.push({ x: k.x + rnd(-4, 4), y: k.y + rnd(-4, 4), r: rnd(1.1, 2.9) * clamp(k.L / 70, 0.7, 1.3), rise: rnd(14, 30), wob: rnd(1.5, 3), ph: rnd(0, TAU), born: t, life: rnd(1.4, 2.6) });
+    }
+  }
 }
 
 function step(k, dt, P, bubbles, t) {
@@ -316,62 +336,38 @@ function step(k, dt, P, bubbles, t) {
     const ty = P.y + k.home.y * P.ry;
     const d = steer(k, tx, ty, dt, clamp(Math.hypot(tx - k.x, ty - k.y) / 700));
     want = k.vmax * clamp(d / 520, 0.28, 1);
+    // Nearing the pond, the koi gently shrinks towards a size just above the school's fish.
+    const fishW = clamp(P.R * 2 * 0.085, 40, 100);
+    k.Lf = fishW * 0.7 * (0.95 + 0.15 * (k.seed / TAU));
+    k.shrink = Math.max(k.shrink, smooth(clamp((1 - d / k.d0 - 0.3) / 0.7)));
+    k.L = k.L0 + (k.Lf - k.L0) * k.shrink;
     const inside = ((k.x - P.x) / P.R) ** 2 + ((k.y - P.y) / P.ry) ** 2 < 0.8;
     if (inside) {
-      // Into the water: a small splash, and the koi joins the others around ZAIR.
+      // Into the water: a small splash, and the footer pond takes the koi from here.
       if (P.vis) splashAt(k.x, k.y);
       k.joined = true;
       k.stage = "pond";
       k.x -= P.x;
       k.y -= P.y;
       k.hist = k.hist.map((h) => ({ x: h.x - P.x, y: h.y - P.y }));
-      k.orbit = Math.atan2(k.y / P.ry, k.x / P.R);
+      return;
     }
-  } else {
-    // In the pond: loosely circling ZAIR on its own path, sometimes against the school,
-    // with an occasional slow pirouette.
-    if (!P) return;
-    k.orbit += k.dir * k.orbitRate * (1 + 0.4 * Math.sin(t * 0.21 + k.seed)) * dt;
-    const r = 0.62 + 0.3 * Math.sin(t * 0.13 + k.seed * 3) + 0.08 * Math.sin(t * 0.47 + k.seed);
-    const tx = Math.cos(k.orbit) * r * P.R;
-    const ty = Math.sin(k.orbit) * r * P.ry * 0.75;
-    if (t > k.nextSpin) {
-      k.spinUntil = t + rnd(1.4, 2.2);
-      k.nextSpin = k.spinUntil + rnd(9, 18);
-    }
-    if (t < k.spinUntil) k.heading += k.dir * 3.2 * dt;
-    else steer(k, tx, ty, dt, 0.5);
-    want = k.calm * (1 + 0.3 * Math.sin(t * 0.37 + k.seed));
   }
-  if (k.stage !== "pond" && k.stage !== "twirl") {
+  if (k.stage !== "twirl") {
     const vx = k.x - window.scrollX;
     const vy = k.y - window.scrollY;
     if (!k.returned && (vx < -k.L || vx > window.innerWidth + k.L || vy < -k.L)) reenter(k);
   }
-  k.speed += (want - k.speed) * Math.min(1, dt * 1.2);
-  k.x += Math.cos(k.heading) * k.speed * dt;
-  k.y += Math.sin(k.heading) * k.speed * dt;
-  k.ph += dt * (4 + k.speed / 70);
-  k.fl += dt * (3.2 + k.speed / 160);
-  record(k);
-  // A trickle of bubbles: livelier while dancing and travelling, sparse once settled.
-  if (t > k.bubbleAt) {
-    const busy = k.stage !== "pond";
-    k.bubbleAt = t + (busy ? rnd(0.12, 0.32) : rnd(0.9, 1.8));
-    const n = Math.random() < 0.3 ? 2 : 1;
-    for (let i = 0; i < n; i += 1) {
-      bubbles.push({ x: k.x + rnd(-4, 4), y: k.y + rnd(-4, 4), r: rnd(1.1, 2.9) * clamp(k.L / 70, 0.7, 1.3), rise: rnd(14, 30), wob: rnd(1.5, 3), ph: rnd(0, TAU), born: t, life: rnd(1.4, 2.6), local: k.stage === "pond" });
-    }
-  }
+  swim(k, want, dt, bubbles, t, true);
 }
 
 /* ---------- layer ---------- */
 // A full-window layer above the page, so the koi are never clipped on their way to the pond.
 export function MigratingFish() {
-  const [on, setOn] = useState(() => getMigrants().length > 0);
+  const [on, setOn] = useState(inFlight);
   const ref = useRef(null);
   useEffect(() => {
-    return subscribe(() => setOn(getMigrants().length > 0));
+    return subscribe(() => setOn(inFlight()));
   }, []);
   useEffect(() => {
     if (!on) return undefined;
@@ -389,33 +385,24 @@ export function MigratingFish() {
     let last = performance.now();
     let raf = 0;
     let t = 0;
-    let shown = true;
     const frame = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       t += dt;
       const P = pond();
-      const koi = getMigrants();
-      // Once every koi is home, the layer only works while the pond is near the screen.
-      const active = inFlight() || (P && P.vis);
-      if (active || shown) ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      shown = active;
-      if (active) {
-        koi.forEach((k) => step(k, dt, P, bubbles, t));
-        for (let i = bubbles.length - 1; i >= 0; i -= 1) if (t - bubbles[i].born > bubbles[i].life) bubbles.splice(i, 1);
-        const sx = window.scrollX;
-        const sy = window.scrollY;
-        bubbles.forEach((b) => {
-          if (b.local && !P) return;
-          drawBubble(ctx, b, t - b.born, b.local ? sx - P.x : sx, b.local ? sy - P.y : sy);
-        });
-        koi.forEach((k) => {
-          if (k.stage === "pond" && !P) return;
-          if (k.age < k.reveal) return;
-          drawKoi(ctx, k, k.stage === "pond" ? sx - P.x : sx, k.stage === "pond" ? sy - P.y : sy);
-        });
-      }
-      raf = requestAnimationFrame(frame);
+      const koi = getMigrants().filter((k) => !k.joined);
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      koi.forEach((k) => step(k, dt, P, bubbles, t));
+      for (let i = bubbles.length - 1; i >= 0; i -= 1) if (t - bubbles[i].born > bubbles[i].life) bubbles.splice(i, 1);
+      const sx = window.scrollX;
+      const sy = window.scrollY;
+      bubbles.forEach((b) => drawBubble(ctx, b, t - b.born, sx, sy));
+      // Koi that have just entered the water are drawn by the footer pond from here on.
+      koi.forEach((k) => {
+        if (!k.joined && k.age >= k.reveal) drawKoi(ctx, k, sx, sy);
+      });
+      if (koi.some((k) => !k.joined) || bubbles.length) raf = requestAnimationFrame(frame);
+      else setOn(false);
     };
     raf = requestAnimationFrame(frame);
     return () => {

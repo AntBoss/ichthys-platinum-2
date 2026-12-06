@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { onSplash } from "@/lib/escapedFish";
+import { getMigrants, onSplash } from "@/lib/escapedFish";
+import { clamp, drawBubble, drawKoi, rnd, steer, swim } from "@/components/MigratingFish";
 import { useReducedMotion } from "framer-motion";
 
 const INK = "#8A6E55";
@@ -114,6 +115,7 @@ export function FooterSchool({ logoSrc }) {
     let swirlEnd = 0;
     const currents = [];
     const ripples = [];
+    const koiBubbles = [];
     let raf = 0;
     let running = false;
     let last = performance.now();
@@ -290,6 +292,14 @@ export function FooterSchool({ logoSrc }) {
             f.spin = (Math.random() - 0.5) * 1.6;
             f.kicked = false;
           });
+          // The koi dart from the splash too, each in its own direction, then settle back.
+          getMigrants().forEach((k) => {
+            if (k.stage !== "pond") return;
+            k.startleEnd = t + rnd(0.8, 1.3);
+            const away = Math.atan2(cy + k.y - c.y, cx + k.x - c.x);
+            k.heading = (Math.hypot(cx + k.x - c.x, cy + k.y - c.y) < fishW * 1.5 ? Math.random() * TAU : away) + rnd(-0.6, 0.6);
+            k.speed = fishW * rnd(5, 7);
+          });
         }
         for (let i = ripples.length - 1; i >= 0; i -= 1) if (t - ripples[i].born > 2.4) ripples.splice(i, 1);
         ripples.forEach((rp) => {
@@ -331,6 +341,62 @@ export function FooterSchool({ logoSrc }) {
             drawFish(ctx, fish, fishW * f.size, f.phase);
             ctx.restore();
           });
+
+        // The pink koi: loosely following the school's circle with more freedom of their own,
+        // passing behind the letters and back, drawn to the cursor and startled by splashes alike.
+        getMigrants().forEach((k) => {
+          if (k.stage !== "pond") return;
+          if (k.lag == null) {
+            k.lag = orbit - Math.atan2(k.y / (tilt * 0.5), k.x);
+            k.rad = 0.78 + Math.random() * 0.36;
+            k.liftK = (Math.random() - 0.5) * 0.6;
+            k.front = 1;
+            k.pull = 0;
+            k.nextSpin = t + rnd(4, 10);
+            k.spinUntil = 0;
+          }
+          const th = orbit - k.lag + 0.35 * Math.sin(t * 0.17 + k.seed) + 0.2 * Math.sin(t * 0.41 + k.seed * 2);
+          const rr = R * (k.rad + 0.12 * Math.sin(t * 0.23 + k.seed));
+          const z = Math.sin(th);
+          let tx = rr * Math.cos(th);
+          let ty = rr * tilt * 0.5 * z + lh * (k.liftK + 0.15 * Math.sin(t * 0.3 + k.seed));
+          const cur = pointer.current;
+          // Never let a koi slip out of the pond: at its edges it gives up fleeing and turns back.
+          const px = cx + k.x;
+          const py = cy + k.y;
+          if (px < k.L * 0.6 || px > W - k.L * 0.6 || py < k.L * 0.4 || py > H - k.L * 0.4) k.startleEnd = 0;
+          const startled = k.startleEnd > t;
+          if (cur) {
+            const a = t * 1.3 * k.dir + k.seed;
+            const ring = fishW * (0.55 + 0.2 * Math.sin(t * 1.7 + k.seed));
+            tx = cur.x - cx + Math.cos(a) * ring;
+            ty = cur.y - cy + Math.sin(a) * ring * 0.75;
+          }
+          k.pull += ((cur || startled ? 1 : 0) - k.pull) * Math.min(1, dt * 1.6);
+          const d = Math.hypot(tx - k.x, ty - k.y);
+          let want = R * spin * k.rad * 1.1 + clamp(d / R) * fishW * 2.2;
+          if (cur) want = fishW * (1.6 + 2.6 * clamp(d / (fishW * 4)));
+          if (t > k.nextSpin) {
+            k.spinUntil = t + rnd(1.4, 2.2);
+            k.nextSpin = k.spinUntil + rnd(8, 16);
+          }
+          if (startled) {
+            want = fishW * 2;
+            k.heading += Math.sin(t * 3 + k.seed) * 0.8 * dt;
+          } else if (t < k.spinUntil && !cur) {
+            k.heading += k.dir * 3.2 * dt;
+          } else {
+            steer(k, tx, ty, dt, cur ? 0.15 : 0.5);
+          }
+          swim(k, want, dt, koiBubbles, t, false);
+          k.front = Math.max(0, k.front - dt / 3);
+          const zf = z + k.front * (1 - z);
+          const zz = zf + k.pull * (1 - zf);
+          k.L += ((k.Lf ?? k.L) * (0.78 + 0.26 * zz) / 1.04 - k.L) * Math.min(1, dt * 1.5);
+          drawKoi(zz > 0 ? fctx : bctx, k, -cx, -cy);
+        });
+        for (let i = koiBubbles.length - 1; i >= 0; i -= 1) if (t - koiBubbles[i].born > koiBubbles[i].life) koiBubbles.splice(i, 1);
+        koiBubbles.forEach((b) => drawBubble(fctx, b, t - b.born, -cx, -cy));
 
         // Fish behind the wordmark are hidden where its letters pass in front of them.
         if (logo.naturalWidth) {
