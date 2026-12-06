@@ -2,18 +2,23 @@ import { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { mediaUrl } from "@/lib/site";
 import { drawBubble } from "@/components/MigratingFish";
+import { MARQUISE_MESH } from "@/lib/marquiseMesh";
 
-// A silent film that plays once when it scrolls into view, then rests on its final frame.
-// It is shown through two synchronised layers of the same footage. The fish layer follows the fish;
-// the pendant layer is framed on the pendant. As the footage dissolves from one to the other, the
-// layers cross-fade too, so the fish and the pendant occupy the same place at the centre and one
-// simply becomes the other. Each layer keeps the footage's proportions (scaled evenly, never
-// stretched) and is clamped so the widescreen box is always filled. Keys: [seconds, x, y, scale].
+// A silent film that plays once when it scrolls into view. The camera follows the leaping fish and
+// brings it to the centre; the film slows, and from there the illustration itself becomes the jewel:
+// a mesh morph carries the body into the principal marquise, the tail lobes into the two tail stones
+// and the fins into the claws and pavé, while the drawn line work gives way to platinum and diamond
+// from the centre outwards, so the chain emerges last. The fish and the pendant share one fixed focal
+// point, so nothing pans. The film's final frame then rests, with its slow glint.
+// Camera keys: [seconds, x, y, scale]; the footage is scaled evenly (never stretched) and clamped
+// so the widescreen box is always filled.
 const ease = (p) => p * p * (3 - 2 * p);
+const sine = (p) => 0.5 - 0.5 * Math.cos(Math.PI * p);
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const SRC_W = 1280;
+const SRC_H = 720;
 
-// A continuous camera: a smooth (C1) cubic curve through the keys, timed to the footage, so the
-// framing never stops and starts or changes pace abruptly between keys.
+// A continuous camera: a smooth (C1) cubic curve through the keys, timed to the footage.
 function framingAt(keys, time) {
   const n = keys.length;
   if (time <= keys[0][0]) return keys[0].slice(1);
@@ -51,6 +56,68 @@ const place = (el, [x, y, k]) => {
   el.style.top = `${50 - y * k * 100}%`;
 };
 
+// Film pixels to box pixels for a given framing.
+const onScreen = (pts, [x, y, k], W, H) => pts.map(([u, v]) => [W * (0.5 - x * k + (u / SRC_W) * k), H * (0.5 - y * k + (v / SRC_H) * k)]);
+
+// Draw an image through the mesh: every triangle of the image is carried by its own affine map.
+function drawWarp(ctx, img, src, dst, dpr) {
+  MARQUISE_MESH.tris.forEach(([a, b, c]) => {
+    const [u0, v0] = src[a];
+    const [u1, v1] = src[b];
+    const [u2, v2] = src[c];
+    const [x0, y0] = dst[a];
+    const [x1, y1] = dst[b];
+    const [x2, y2] = dst[c];
+    const den = u0 * (v1 - v2) + u1 * (v2 - v0) + u2 * (v0 - v1);
+    if (Math.abs(den) < 1e-6) return;
+    const ma = (x0 * (v1 - v2) + x1 * (v2 - v0) + x2 * (v0 - v1)) / den;
+    const mc = (x0 * (u2 - u1) + x1 * (u0 - u2) + x2 * (u1 - u0)) / den;
+    const me = (x0 * (u1 * v2 - u2 * v1) + x1 * (u2 * v0 - u0 * v2) + x2 * (u0 * v1 - u1 * v0)) / den;
+    const mb = (y0 * (v1 - v2) + y1 * (v2 - v0) + y2 * (v0 - v1)) / den;
+    const md = (y0 * (u2 - u1) + y1 * (u0 - u2) + y2 * (u1 - u0)) / den;
+    const mf = (y0 * (u1 * v2 - u2 * v1) + y1 * (u2 * v0 - u0 * v2) + y2 * (u0 * v1 - u1 * v0)) / den;
+    // Clip a hair outside the triangle so neighbouring triangles meet without seams.
+    const cx = (x0 + x1 + x2) / 3;
+    const cy = (y0 + y1 + y2) / 3;
+    const grow = ([px, py]) => {
+      const dx = px - cx;
+      const dy = py - cy;
+      const l = Math.hypot(dx, dy) || 1;
+      return [px + (dx / l) * 0.8, py + (dy / l) * 0.8];
+    };
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.beginPath();
+    [dst[a], dst[b], dst[c]].map(grow).forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath();
+    ctx.clip();
+    ctx.setTransform(ma * dpr, mb * dpr, mc * dpr, md * dpr, me * dpr, mf * dpr);
+    ctx.drawImage(img, 0, 0, SRC_W, SRC_H);
+    ctx.restore();
+  });
+}
+
+// A tiny four-point star of light.
+function star(ctx, cx, cy, r, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#fff";
+  ctx.shadowColor = "rgba(255, 255, 255, 0.9)";
+  ctx.shadowBlur = 4;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.lineTo(cx + r * 0.16, cy - r * 0.16);
+  ctx.lineTo(cx + r, cy);
+  ctx.lineTo(cx + r * 0.16, cy + r * 0.16);
+  ctx.lineTo(cx, cy + r);
+  ctx.lineTo(cx - r * 0.16, cy + r * 0.16);
+  ctx.lineTo(cx - r, cy);
+  ctx.lineTo(cx - r * 0.16, cy - r * 0.16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 function Glint({ it }) {
   return (
     // The same slow glint as the pendant in the story, clipped to the diamonds of the final frame.
@@ -65,63 +132,138 @@ function Glint({ it }) {
   );
 }
 
+// Make sure a canvas matches its box at the device's resolution.
+function fit(c, dpr) {
+  const W = c.clientWidth;
+  const H = c.clientHeight;
+  if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+    c.width = Math.round(W * dpr);
+    c.height = Math.round(H * dpr);
+  }
+  return [W, H];
+}
+
 export function VideoMorph({ it }) {
   const fishVid = useRef(null);
-  const pendVid = useRef(null);
   const fishLayer = useRef(null);
   const pendLayer = useRef(null);
+  const morphCanvas = useRef(null);
   const fizz = useRef(null);
+  const phase = useRef("video");
   const [ended, setEnded] = useState(false);
   const m = it.morph;
 
   useEffect(() => {
     const a = fishVid.current;
-    const b = pendVid.current;
+    const mc = morphCanvas.current;
     const c = fizz.current;
+    const mctx = mc.getContext("2d");
     const ctx = c.getContext("2d");
-    let curA = covered(framingAt(m.fish, 0));
-    let curB = covered(framingAt(m.pendant, 0));
+    const still = document.createElement("canvas");
+    still.width = SRC_W;
+    still.height = SRC_H;
+    const mix = document.createElement("canvas");
+    const mixCtx = mix.getContext("2d");
+    const jewel = new Image();
+    jewel.src = m.still;
+    let cur = covered(framingAt(m.fish, 0));
+    let from = cur;
     let last = performance.now();
     let raf = 0;
     let t = 0;
+    let mt = 0;
     const bubbles = [];
     let nextBubble = 0;
+    place(pendLayer.current, m.final);
+
+    const renderMorph = (p, W, H, dpr) => {
+      const e = sine(p);
+      const s0 = onScreen(MARQUISE_MESH.fish, from, W, H);
+      const s1 = onScreen(MARQUISE_MESH.pendant, m.final, W, H);
+      const d = s0.map(([x, y], i) => [x + (s1[i][0] - x) * e, y + (s1[i][1] - y) * e]);
+      mctx.setTransform(1, 0, 0, 1, 0, 0);
+      mctx.clearRect(0, 0, mc.width, mc.height);
+      drawWarp(mctx, still, MARQUISE_MESH.fish, d, dpr);
+      // Platinum and diamond take over from the centre outwards: the stones first, the chain last.
+      if (mix.width !== mc.width || mix.height !== mc.height) {
+        mix.width = mc.width;
+        mix.height = mc.height;
+      }
+      mixCtx.setTransform(1, 0, 0, 1, 0, 0);
+      mixCtx.globalCompositeOperation = "source-over";
+      mixCtx.clearRect(0, 0, mix.width, mix.height);
+      if (jewel.complete && jewel.naturalWidth) drawWarp(mixCtx, jewel, MARQUISE_MESH.pendant, d, dpr);
+      mixCtx.globalCompositeOperation = "destination-in";
+      mixCtx.setTransform(dpr * W * 0.5625, 0, 0, dpr * H * 0.9, dpr * W * 0.5, dpr * H * 0.56);
+      const g = mixCtx.createRadialGradient(0, 0, 0, 0, 0, 1.2);
+      const q = 1.5 * p - 0.15;
+      for (let i = 0; i <= 12; i += 1) {
+        const dist = i / 10;
+        g.addColorStop(i / 12, `rgba(0,0,0,${ease(clamp((q - 0.45 * dist) / 0.6)).toFixed(3)})`);
+      }
+      mixCtx.fillStyle = g;
+      mixCtx.fillRect(-4, -4, 8, 8);
+      mctx.setTransform(1, 0, 0, 1, 0, 0);
+      mctx.drawImage(mix, 0, 0);
+      // As the jewel takes its final form, its facets begin to scintillate, very lightly.
+      const [fx, fy, fk] = m.final;
+      (it.sparks || []).forEach(([sx, sy, sz], i) => {
+        const w = clamp((p - 0.62 - (i % 4) * 0.05) / 0.16);
+        if (w <= 0 || w >= 1) return;
+        mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        star(mctx, W * (0.5 - fx * fk + (sx / 100) * fk), H * (0.5 - fy * fk + (sy / 100) * fk), sz * 0.45 * (W / 720) * (0.6 + 0.6 * Math.sin(Math.PI * w)), 0.85 * Math.sin(Math.PI * w));
+      });
+    };
+
     const tick = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       t += dt;
-      const time = a.currentTime || 0;
-      // Keep the pendant layer in step with the fish layer (firmly while it is still hidden).
-      if (!a.paused && Math.abs(b.currentTime - time) > (time < m.fade[0] - 0.3 ? 0.04 : 0.15)) b.currentTime = time;
-      // A light follow on top of the path: imperceptible in playback, but a restart glides back.
-      const f = Math.min(1, dt * 10);
-      const wa = covered(framingAt(m.fish, time));
-      const wb = covered(framingAt(m.pendant, time));
-      curA = curA.map((v, i) => v + (wa[i] - v) * f);
-      curB = curB.map((v, i) => v + (wb[i] - v) * f);
-      place(fishLayer.current, curA);
-      place(pendLayer.current, curB);
-      pendLayer.current.style.opacity = ease(clamp((time - m.fade[0]) / (m.fade[1] - m.fade[0]))).toFixed(3);
-
-      // Bubbles stream from the fish as it becomes the pendant, then thin out and fade away.
-      // Those drifting over the diamonds catch a brief, tiny glint of light.
-      const W = c.clientWidth;
-      const H = c.clientHeight;
-      if (c.width !== Math.round(W * 2)) {
-        c.width = Math.round(W * 2);
-        c.height = Math.round(H * 2);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const [W, H] = fit(c, dpr);
+      fit(mc, dpr);
+      let bubbleP = -1;
+      if (phase.current === "video") {
+        const time = a.currentTime || 0;
+        // The leap slows gracefully into the moment of transformation.
+        if (!a.paused) a.playbackRate = 1 - 0.6 * ease(clamp((time - m.slow) / (m.at - m.slow)));
+        const want = covered(framingAt(m.fish, time));
+        const f = Math.min(1, dt * 10);
+        cur = cur.map((v, i) => v + (want[i] - v) * f);
+        place(fishLayer.current, cur);
+        if (time >= m.at && !a.paused) {
+          a.pause();
+          still.getContext("2d").drawImage(a, 0, 0, SRC_W, SRC_H);
+          from = cur;
+          mt = 0;
+          phase.current = "morph";
+          mc.style.opacity = "1";
+        }
       }
-      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      if (phase.current === "morph") {
+        mt += dt;
+        const p = clamp(mt / m.length);
+        renderMorph(p, W, H, dpr);
+        bubbleP = p;
+        if (p >= 1) {
+          phase.current = "done";
+          pendLayer.current.style.opacity = "1";
+          mc.style.opacity = "0";
+          setEnded(true);
+        }
+      }
+
+      // Bubbles stream from the fish as it becomes the jewel, then thin out and fade away.
+      // Those drifting over the diamonds catch a brief, tiny glint of light.
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      const [b0, b1] = m.bubbles;
-      if (!a.paused && time > b0 && time < b1 && t > nextBubble) {
-        const p = (time - b0) / (b1 - b0);
-        const live = Math.sin(Math.PI * Math.min(1, p * 1.25));
-        nextBubble = t + 0.02 + (1 - live) * 0.14;
+      if (bubbleP > 0.02 && bubbleP < 0.85 && t > nextBubble) {
+        const live = Math.sin(Math.PI * clamp((bubbleP - 0.02) / 0.83));
+        nextBubble = t + 0.03 + (1 - live) * 0.16;
         const s = W / 600;
         const n = live > 0.6 && Math.random() < 0.4 ? 2 : 1;
         for (let j = 0; j < n; j += 1) {
-          bubbles.push({ x: W * (0.5 + (Math.random() - 0.5) * 0.5), y: H * (0.5 + (Math.random() - 0.35) * 0.42), r: (1 + Math.random() * 2.6) * s, rise: (16 + Math.random() * 30) * s, wob: 1.5 + Math.random() * 1.5, ph: Math.random() * 6.28, born: t, life: 1.5 + Math.random() * 1.6, glint: 0.3 + Math.random() * 0.5 });
+          bubbles.push({ x: W * (0.5 + (Math.random() - 0.5) * 0.5), y: H * (0.5 + (Math.random() - 0.3) * 0.4), r: (1 + Math.random() * 2.4) * s, rise: (14 + Math.random() * 26) * s, wob: 1.5 + Math.random() * 1.5, ph: Math.random() * 6.28, born: t, life: 1.6 + Math.random() * 1.6, glint: 0.3 + Math.random() * 0.5 });
         }
       }
       for (let i = bubbles.length - 1; i >= 0; i -= 1) if (t - bubbles[i].born > bubbles[i].life) bubbles.splice(i, 1);
@@ -134,71 +276,53 @@ export function VideoMorph({ it }) {
         const q = (age / p.life - p.glint) / 0.12;
         if (!over || q < 0 || q > 1) return;
         const g = Math.sin(Math.PI * q);
-        const r = p.r * (1.2 + 1.3 * g);
-        ctx.save();
-        ctx.globalAlpha = 0.9 * g;
-        ctx.fillStyle = "#fff";
-        ctx.shadowColor = "rgba(255, 255, 255, 0.9)";
-        ctx.shadowBlur = 4;
-        ctx.beginPath();
-        const cx = x - p.r * 0.3;
-        const cy = y - p.r * 0.35;
-        ctx.moveTo(cx, cy - r);
-        ctx.lineTo(cx + r * 0.16, cy - r * 0.16);
-        ctx.lineTo(cx + r, cy);
-        ctx.lineTo(cx + r * 0.16, cy + r * 0.16);
-        ctx.lineTo(cx, cy + r);
-        ctx.lineTo(cx - r * 0.16, cy + r * 0.16);
-        ctx.lineTo(cx - r, cy);
-        ctx.lineTo(cx - r * 0.16, cy - r * 0.16);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
+        star(ctx, x - p.r * 0.3, y - p.r * 0.35, p.r * (1.2 + 1.3 * g), 0.9 * g);
       });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [m]);
+  }, [m, it.sparks]);
 
-  const playBoth = () => {
-    const a = fishVid.current;
-    const b = pendVid.current;
-    b.currentTime = a.currentTime;
-    Promise.all([a.play(), b.play()]).catch(() => setEnded(true));
+  const finish = () => {
+    phase.current = "done";
+    pendLayer.current.style.opacity = "1";
+    setEnded(true);
   };
   useEffect(() => {
     const a = fishVid.current;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setEnded(true);
+      finish();
       return undefined;
     }
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      playBoth();
+      a.play().catch(finish);
     }, { threshold: 0.45 });
     io.observe(a);
     return () => io.disconnect();
   }, []);
   const replay = () => {
-    fishVid.current.currentTime = 0;
-    pendVid.current.currentTime = 0;
+    const a = fishVid.current;
+    a.currentTime = 0;
+    a.playbackRate = 1;
+    phase.current = "video";
+    pendLayer.current.style.opacity = "0";
+    morphCanvas.current.style.opacity = "0";
     setEnded(false);
-    playBoth();
+    a.play().catch(finish);
   };
 
-  const video = (ref, extra) => (
-    <video ref={ref} src={mediaUrl(it.video)} muted playsInline preload="auto" disablePictureInPicture className="block h-full w-full max-w-none" {...extra} />
-  );
   return (
     <>
       <figure className="relative aspect-video w-full overflow-hidden bg-[#F4EBEB]" aria-label={it.alt} data-testid="creation-video-frame">
         <div ref={fishLayer} className="absolute" data-testid="creation-video-stage">
-          {video(fishVid, { onEnded: () => setEnded(true), "data-testid": "creation-video" })}
+          <video ref={fishVid} src={mediaUrl(it.video)} muted playsInline preload="auto" disablePictureInPicture className="block h-full w-full max-w-none" onEnded={finish} data-testid="creation-video" />
         </div>
+        <canvas ref={morphCanvas} className="pointer-events-none absolute inset-0 h-full w-full" style={{ opacity: 0 }} aria-hidden="true" data-testid="creation-video-morph" />
         <div ref={pendLayer} className="absolute" style={{ opacity: 0 }} data-testid="creation-video-pendant-layer">
-          {video(pendVid, { "aria-hidden": "true" })}
+          <img src={m.still} alt="" className="block h-full w-full max-w-none" draggable="false" />
           {ended && it.glintMask && <Glint it={it} />}
         </div>
         <canvas ref={fizz} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" data-testid="creation-video-bubbles" />
