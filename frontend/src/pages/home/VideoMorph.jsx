@@ -5,7 +5,7 @@ import { drawBubble } from "@/components/MigratingFish";
 import { MARQUISE_MESH } from "@/lib/marquiseMesh";
 
 // A silent film that plays once when it scrolls into view. The camera follows the leaping fish and
-// brings it to the centre; the film slows, and from there the illustration itself becomes the jewel:
+// brings it to the centre, and from there the illustration itself becomes the jewel:
 // a mesh morph carries the body into the principal marquise, the tail lobes into the two tail stones
 // and the fins into the claws and pavé, while the drawn line work gives way to platinum and diamond
 // from the centre outwards, so the chain emerges last. The fish and the pendant share one fixed focal
@@ -13,7 +13,6 @@ import { MARQUISE_MESH } from "@/lib/marquiseMesh";
 // Camera keys: [seconds, x, y, scale]; the footage is scaled evenly (never stretched) and clamped
 // so the widescreen box is always filled.
 const ease = (p) => p * p * (3 - 2 * p);
-const sine = (p) => 0.5 - 0.5 * Math.cos(Math.PI * p);
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const SRC_W = 1280;
 const SRC_H = 720;
@@ -178,8 +177,9 @@ export function VideoMorph({ it }) {
 
     const renderMorph = (p, W, H, dpr) => {
       // The shape leads and the material follows, so the diamonds appear already close to their
-      // true form rather than bent through the fish's geometry.
-      const e = sine(clamp(p / 0.8));
+      // true form rather than bent through the fish's geometry. It sets off already in motion, so the
+      // leap flows straight into the morph, and settles gently.
+      const e = Math.sin((Math.PI / 2) * clamp(p / 0.8));
       const s0 = onScreen(MARQUISE_MESH.fish, from, W, H);
       const s1 = onScreen(MARQUISE_MESH.pendant, m.final, W, H);
       const d = s0.map(([x, y], i) => [x + (s1[i][0] - x) * e, y + (s1[i][1] - y) * e]);
@@ -227,8 +227,6 @@ export function VideoMorph({ it }) {
       let bubbleP = -1;
       if (phase.current === "video") {
         const time = a.currentTime || 0;
-        // The leap slows gracefully into the moment of transformation.
-        if (!a.paused) a.playbackRate = 1 - 0.3 * ease(clamp((time - m.slow) / (m.at - m.slow)));
         const want = covered(framingAt(m.fish, time));
         const f = Math.min(1, dt * 10);
         cur = cur.map((v, i) => v + (want[i] - v) * f);
@@ -259,11 +257,11 @@ export function VideoMorph({ it }) {
       // Those drifting over the diamonds catch a brief, tiny glint of light.
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      if (bubbleP > 0.02 && bubbleP < 0.85 && t > nextBubble) {
-        const live = Math.sin(Math.PI * clamp((bubbleP - 0.02) / 0.83));
-        nextBubble = t + 0.03 + (1 - live) * 0.16;
+      if (bubbleP > 0 && bubbleP < 0.9 && t > nextBubble) {
+        const live = Math.sin(Math.PI * clamp(bubbleP / 0.9));
+        nextBubble = t + 0.012 + (1 - live) * 0.05;
         const s = W / 600;
-        const n = live > 0.6 && Math.random() < 0.4 ? 2 : 1;
+        const n = 1 + (live > 0.4 ? 1 : 0) + (live > 0.8 && Math.random() < 0.5 ? 1 : 0);
         for (let j = 0; j < n; j += 1) {
           bubbles.push({ x: W * (0.5 + (Math.random() - 0.5) * 0.5), y: H * (0.5 + (Math.random() - 0.3) * 0.4), r: (1 + Math.random() * 2.4) * s, rise: (14 + Math.random() * 26) * s, wob: 1.5 + Math.random() * 1.5, ph: Math.random() * 6.28, born: t, life: 1.6 + Math.random() * 1.6, glint: 0.3 + Math.random() * 0.5 });
         }
@@ -308,7 +306,6 @@ export function VideoMorph({ it }) {
   const replay = () => {
     const a = fishVid.current;
     a.currentTime = 0;
-    a.playbackRate = 1;
     phase.current = "video";
     pendLayer.current.style.opacity = "0";
     morphCanvas.current.style.opacity = "0";

@@ -1,4 +1,4 @@
-import json, numpy as np
+import json, os, numpy as np
 from PIL import Image
 from scipy.spatial import Delaunay
 from skimage.transform import PiecewiseAffineTransform, warp
@@ -9,16 +9,12 @@ W0, H0 = 1280, 720
 
 pairs = [
     # fish px            pendant px
-    ((877, 382), (800, 342)),   # snout -> right tip of the principal marquise
-    ((845, 390), (790, 398)),   # chin -> lower edge by the right setting block
-    ((825, 305), (800, 325)),   # top of the head -> top of the right setting block
-    ((770, 180), (720, 290)),   # dorsal fin tip -> upper right claw
+    ((770, 180), (686, 252)),   # dorsal fin tip -> just above the crown, clear of the head
     ((685, 195), (640, 287)),   # front of the dorsal fin -> crown of the marquise
     ((600, 210), (570, 290)),   # small back fin -> upper left claw
     ((560, 240), (505, 342)),   # caudal peduncle -> left tip of the marquise
     ((575, 270), (515, 410)),   # under the peduncle -> pave, left end
     ((700, 275), (640, 410)),   # belly -> lower edge of the marquise
-    ((780, 325), (720, 405)),   # lower body at the gills -> lower right claw
     ((685, 322), (630, 450)),   # pectoral fin tip -> pave, centre
     ((647, 295), (580, 405)),   # ventral fin tip -> lower left claw
     ((700, 240), (650, 345)),   # centre of the body -> centre of the marquise
@@ -50,9 +46,25 @@ for a in np.linspace(0, 2 * np.pi, 12, endpoint=False):
 
 fish_px = [p for p, _ in pairs] + [to_px(s, A) for s in fixed]
 pend_px = [q for _, q in pairs] + [to_px(s, B) for s in fixed]
+
+# The face never changes: the head moves as one rigid piece (a gentle levelling turn and a slight
+# scale), its snout arriving at the right tip of the principal marquise, while the body morphs.
+head = [(877, 382), (852, 397), (820, 389), (795, 372), (798, 288), (842, 318), (850, 352), (862, 368)]
+turn = np.radians(float(os.environ.get("TURN", "-18")))
+grow = 1.05
+sn0 = np.array(to_screen(head[0], A))
+sn1 = np.array(to_screen((800, 342), B))
+R = np.array([[np.cos(turn), -np.sin(turn)], [np.sin(turn), np.cos(turn)]]) * grow
+AR = np.array([16, 9])  # rotate in true screen proportions
+for p in head:
+    d = (np.array(to_screen(p, A)) - sn0) * AR
+    fish_px.append(p)
+    pend_px.append(to_px(sn1 + (R @ d) / AR, B))
+HEAD = list(range(len(fish_px) - len(head), len(fish_px)))
 S0 = np.array([to_screen(p, A) for p in fish_px])
 S1 = np.array([to_screen(p, B) for p in pend_px])
 tri = Delaunay((S0 + S1) / 2).simplices
+print("head", HEAD)
 for t in tri:  # every triangle must keep its orientation at both ends, or the mesh folds
     def area(S):
         a, b, c = S[t]
@@ -77,10 +89,10 @@ fishS = screen_img(Image.open("/tmp/f_4.9.png").convert("RGB"), A)
 pendS = screen_img(Image.open("/tmp/end.png").convert("RGB"), B)
 sc = np.array([FW, FH])
 rows = []
-for p in (0.3, 0.45, 0.6, 0.75, 0.9, -1):
+for p in (0.2, 0.35, 0.5, 0.65, 0.8, -1):
     diag = p < 0
     p = 1 if diag else p
-    e = 0.5 - 0.5 * np.cos(np.pi * p)
+    e = 0.5 - 0.5 * np.cos(np.pi * min(1, p / 0.8))
     D = S0 + (S1 - S0) * e
     def wp(img, S):
         tf = PiecewiseAffineTransform(); tf.estimate(D * sc, S * sc)
@@ -91,7 +103,7 @@ for p in (0.3, 0.45, 0.6, 0.75, 0.9, -1):
         continue
     yy, xx = np.mgrid[0:FH, 0:FW]
     d = np.hypot((xx / FW - 0.5) * 1.6, yy / FH - 0.56) / 0.9
-    al = np.clip((1.5 * p - 0.15 - 0.45 * d) / 0.6, 0, 1)
+    al = np.clip((1.5 * p - 0.25 - 0.45 * d) / 0.6, 0, 1)
     al = (al * al * (3 - 2 * al))[..., None]
     rows.append((a * (1 - al) + b * al))
 sheet = np.concatenate([np.concatenate(rows[i:i + 2], 1) if i + 1 < len(rows) else np.concatenate([rows[i], np.ones_like(rows[i])], 1) for i in range(0, len(rows), 2)], 0)

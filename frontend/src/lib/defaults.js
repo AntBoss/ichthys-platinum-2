@@ -57,8 +57,7 @@ export const DEFAULT_CONTENT = {
       { layout: "split", src: B, video: "https://customer-assets-eiarnc6j.emergentagent.net/job_ichthys-platinum--39qb730y/artifacts/c0a3d4aea300019e_gemini_generated_video_8e44334f.mp4", morph: {
         fish: [[0, 0.4414, 0.5417, 1.14], [2.0, 0.4414, 0.5417, 1.14], [3.4, 0.5078, 0.4392, 1.17], [4.4, 0.51, 0.42, 1.25], [4.9, 0.5078, 0.4097, 1.3]],
         at: 4.9,
-        slow: 4.4,
-        length: 2.8,
+        length: 2.0,
         final: [0.4398, 0.5417, 1.48],
         still: "/ornaments/marquise-final.webp",
       }, glintMask: "/ornaments/marquise-glint-mask.png", sparks: [[28.1, 43.8, 12], [30.5, 59, 11], [43.8, 48.6, 14], [48.4, 44.4, 22], [50.8, 62, 10], [54.7, 47.9, 13], [60.9, 47.2, 11]], alt: "Close view of the principal marquise-cut diamond held in platinum claws, rendering", kind: "Rendering · detail", title: "The Principal Marquise", text: "Three marquise-cut diamonds, 2.10 carats in total, held in slender platinum claws.\n\nAll three are D colour, the highest grade: entirely colourless. The 1.40-carat body is Flawless. The two 0.35-carat tail stones are VVS2, their inclusions barely detectable even at 10× magnification.\n\nEach was grown by HPHT (High Pressure, High Temperature), recreating the conditions in which natural diamonds form. Colourless, high-clarity HPHT stones are exceptionally demanding to grow and command a premium over comparable CVD diamonds.\n\nTrace boron can lead some handheld testers to mistake them for moissanite. They are nonetheless genuine diamonds, chemically and structurally identical to natural stones.", notes: true, focus: "64% 32%", zoom: "1.55" },
