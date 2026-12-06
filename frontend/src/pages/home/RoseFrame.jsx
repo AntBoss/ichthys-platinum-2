@@ -19,7 +19,6 @@ const LEAVES = [[2.964, 60.664, 2.286, 6.635], [5.588, 64.455, 1.185, 10.427], [
 
 // Leaves that have fallen stay gone for the rest of the visit; only a page refresh restores them.
 const fallen = new Set();
-let hinted = false;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pos = (l, t, w, h) => ({ left: `${l}%`, top: `${t}%`, width: `${w}%`, height: `${h}%` });
@@ -90,15 +89,6 @@ function Leaf({ i, falling, first, onGone }) {
   );
 }
 
-// A faint breathing ring centred just beneath the phrase, showing that it can be touched.
-const Hint = () => (
-  <motion.span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[calc(100%-0.6rem)] h-7 w-7 -translate-x-1/2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.4 }} data-testid="rose-tap-hint">
-    <span className="box-tap-ring absolute inset-0 rounded-full border border-bordeaux/35" />
-    <span className="box-tap-ring absolute inset-0 rounded-full border border-bordeaux/35 [animation-delay:1.2s]" />
-    <span className="absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bordeaux/40" />
-  </motion.span>
-);
-
 const box = "pointer-events-none absolute left-1/2 top-1/2 aspect-[1181/211] w-[118%] -translate-x-1/2 -translate-y-[46%]";
 
 // "Life is sweeter with you", with a rose vine twined through the words. The words are always there; only the flowers move.
@@ -116,7 +106,6 @@ export function RoseFrame({ text }) {
   const [falling, setFalling] = useState(() => new Set());
   const firsts = useRef(new Set());
   const [beat, setBeat] = useState(0);
-  const [showHint, setShowHint] = useState(!hinted);
   const touch = useRef(false);
   const remaining = LEAVES.map((_, i) => i).filter((i) => !fallen.has(i));
   // While the vine is still growing, only leaves that have already appeared can fall.
@@ -139,8 +128,6 @@ export function RoseFrame({ text }) {
       clearTimeout(timer.current);
       setSettled(true);
     }
-    hinted = true;
-    setShowHint(false);
     if (touch.current) setOpen((o) => !o);
     if (!reduce) setBeat((b) => b + 1);
     if (!reduce && pool.length) dropLeaves(pool);
@@ -173,7 +160,6 @@ export function RoseFrame({ text }) {
       </motion.div>
       <p className="relative whitespace-nowrap font-display text-[1.6rem] italic text-bordeaux-deep [text-shadow:0_0_3px_#FAF8F4,0_0_6px_#FAF8F4,0_0_10px_#FAF8F4,0_0_16px_#FAF8F4,0_0_22px_#FAF8F4] sm:text-[2.1rem]" data-testid="craft-sentiment">{text}</p>
       <motion.img src={VINE} alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async" className={`${box} max-w-none select-none`} style={{ WebkitMaskImage: WEAVE, maskImage: WEAVE }} variants={grow} />
-      {settled && showHint && !reduce && <Hint />}
       {/* Invisible extension of the touch area so the whole hint below the phrase is tappable. */}
       <span aria-hidden="true" className="absolute inset-x-0 top-full h-6" data-testid="rose-tap-area" />
     </motion.div>
