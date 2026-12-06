@@ -15,7 +15,7 @@ export function PondDisc() {
               alt="The Ichthys resting in a figure of eight on its handcrafted cream suede disc, shaped like a pond"
               loading="lazy"
               decoding="async"
-              className="absolute inset-0 h-full w-full object-contain transition-transform duration-[1800ms] ease-out group-hover:scale-[1.04]"
+              className="absolute inset-0 h-full w-full object-contain [filter:drop-shadow(0_4px_5px_rgba(74,52,40,0.10))_drop-shadow(0_22px_26px_rgba(74,52,40,0.12))] transition-transform duration-[1800ms] ease-out group-hover:scale-[1.04]"
               data-testid="pond-disc-image"
             />
           </div>
