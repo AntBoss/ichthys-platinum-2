@@ -177,7 +177,9 @@ export function VideoMorph({ it }) {
     place(pendLayer.current, m.final);
 
     const renderMorph = (p, W, H, dpr) => {
-      const e = sine(p);
+      // The shape leads and the material follows, so the diamonds appear already close to their
+      // true form rather than bent through the fish's geometry.
+      const e = sine(clamp(p / 0.8));
       const s0 = onScreen(MARQUISE_MESH.fish, from, W, H);
       const s1 = onScreen(MARQUISE_MESH.pendant, m.final, W, H);
       const d = s0.map(([x, y], i) => [x + (s1[i][0] - x) * e, y + (s1[i][1] - y) * e]);
@@ -196,7 +198,7 @@ export function VideoMorph({ it }) {
       mixCtx.globalCompositeOperation = "destination-in";
       mixCtx.setTransform(dpr * W * 0.5625, 0, 0, dpr * H * 0.9, dpr * W * 0.5, dpr * H * 0.56);
       const g = mixCtx.createRadialGradient(0, 0, 0, 0, 0, 1.2);
-      const q = 1.5 * p - 0.15;
+      const q = 1.5 * p - 0.25;
       for (let i = 0; i <= 12; i += 1) {
         const dist = i / 10;
         g.addColorStop(i / 12, `rgba(0,0,0,${ease(clamp((q - 0.45 * dist) / 0.6)).toFixed(3)})`);
@@ -226,7 +228,7 @@ export function VideoMorph({ it }) {
       if (phase.current === "video") {
         const time = a.currentTime || 0;
         // The leap slows gracefully into the moment of transformation.
-        if (!a.paused) a.playbackRate = 1 - 0.6 * ease(clamp((time - m.slow) / (m.at - m.slow)));
+        if (!a.paused) a.playbackRate = 1 - 0.3 * ease(clamp((time - m.slow) / (m.at - m.slow)));
         const want = covered(framingAt(m.fish, time));
         const f = Math.min(1, dt * 10);
         cur = cur.map((v, i) => v + (want[i] - v) * f);

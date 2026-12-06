@@ -9,25 +9,26 @@ W0, H0 = 1280, 720
 
 pairs = [
     # fish px            pendant px
-    ((878, 382), (806, 348)),   # snout -> right tip of the principal marquise
-    ((820, 388), (795, 395)),   # under the head -> lower right bezel
-    ((800, 240), (745, 298)),   # back of the head
-    ((770, 185), (718, 288)),   # dorsal fin -> right claw
-    ((690, 204), (650, 284)),   # back -> top of the marquise
-    ((605, 214), (572, 290)),   # back near the tail -> left claw
-    ((563, 250), (503, 345)),   # caudal peduncle -> left tip of the marquise
-    ((660, 262), (650, 412)),   # belly -> lower edge of the marquise
-    ((728, 330), (720, 445)),   # pectoral fin -> pave, right
-    ((640, 290), (622, 458)),   # ventral fin -> pave, centre
-    ((595, 262), (555, 425)),   # belly near the tail -> pave, left
+    ((877, 382), (800, 342)),   # snout -> right tip of the principal marquise
+    ((845, 390), (790, 398)),   # chin -> lower edge by the right setting block
+    ((825, 305), (800, 325)),   # top of the head -> top of the right setting block
+    ((770, 180), (720, 290)),   # dorsal fin tip -> upper right claw
+    ((685, 195), (640, 287)),   # front of the dorsal fin -> crown of the marquise
+    ((600, 210), (570, 290)),   # small back fin -> upper left claw
+    ((560, 240), (505, 342)),   # caudal peduncle -> left tip of the marquise
+    ((575, 270), (515, 410)),   # under the peduncle -> pave, left end
+    ((700, 275), (640, 410)),   # belly -> lower edge of the marquise
+    ((780, 325), (720, 405)),   # lower body at the gills -> lower right claw
+    ((685, 322), (630, 450)),   # pectoral fin tip -> pave, centre
+    ((647, 295), (580, 405)),   # ventral fin tip -> lower left claw
     ((700, 240), (650, 345)),   # centre of the body -> centre of the marquise
-    ((545, 268), (468, 360)),   # tail base -> where the two small stones meet
-    ((420, 330), (302, 296)),   # upper lobe tip -> upper small marquise tip
-    ((480, 280), (385, 318)),   # upper lobe middle
-    ((470, 315), (395, 350)),   # upper lobe inner edge
-    ((502, 412), (322, 492)),   # lower lobe tip -> lower small marquise tip
-    ((530, 340), (395, 440)),   # lower lobe middle
-    ((548, 300), (450, 400)),   # lower lobe inner edge
+    ((525, 285), (465, 365)),   # tail fork -> where the two small stones meet
+    ((420, 330), (315, 300)),   # upper lobe tip -> upper small marquise, outer tip
+    ((490, 252), (390, 295)),   # upper lobe, top edge
+    ((465, 290), (395, 360)),   # upper lobe, lower edge
+    ((500, 412), (330, 475)),   # lower lobe tip -> lower small marquise, outer tip
+    ((525, 325), (350, 410)),   # lower lobe, left edge
+    ((555, 325), (435, 445)),   # lower lobe, right edge
 ]
 
 def to_screen(p, f):
@@ -42,7 +43,7 @@ def to_px(s, f):
 fixed = []
 for sx in (0, 0.25, 0.5, 0.75, 1):
     fixed += [(sx, 0), (sx, 1)]
-fixed += [(0, 0.5), (1, 0.5), (1, 0.25), (1, 0.75)]
+fixed += [(1, 0.5), (1, 0.25), (1, 0.75)]
 for a in np.linspace(0, 2 * np.pi, 12, endpoint=False):
     if 0.3 * np.pi < a < 0.7 * np.pi or a < 0.2 * np.pi or a > 1.8 * np.pi:
         fixed.append((0.5 + 0.47 * np.cos(a), 0.5 + 0.45 * np.sin(a)))
@@ -76,17 +77,21 @@ fishS = screen_img(Image.open("/tmp/f_4.9.png").convert("RGB"), A)
 pendS = screen_img(Image.open("/tmp/end.png").convert("RGB"), B)
 sc = np.array([FW, FH])
 rows = []
-for p in (0, 0.2, 0.4, 0.55, 0.7, 0.85, 1):
+for p in (0.3, 0.45, 0.6, 0.75, 0.9, -1):
+    diag = p < 0
+    p = 1 if diag else p
     e = 0.5 - 0.5 * np.cos(np.pi * p)
     D = S0 + (S1 - S0) * e
     def wp(img, S):
         tf = PiecewiseAffineTransform(); tf.estimate(D * sc, S * sc)
         return warp(img, tf, output_shape=(FH, FW))
     a, b = wp(fishS, S0), wp(pendS, S1)
+    if diag:  # the fish carried fully onto the pendant's geometry, laid over the pendant
+        rows.append(np.minimum(a, b * 0.5 + 0.5))
+        continue
     yy, xx = np.mgrid[0:FH, 0:FW]
-    dy = yy / FH - 0.5
-    d = np.hypot((xx / FW - 0.5) * 1.6, np.where(dy > 0, dy * 0.45, dy)) / 0.9
-    al = np.clip((p - 0.1 - 0.5 * d) / 0.5, 0, 1)
+    d = np.hypot((xx / FW - 0.5) * 1.6, yy / FH - 0.56) / 0.9
+    al = np.clip((1.5 * p - 0.15 - 0.45 * d) / 0.6, 0, 1)
     al = (al * al * (3 - 2 * al))[..., None]
     rows.append((a * (1 - al) + b * al))
 sheet = np.concatenate([np.concatenate(rows[i:i + 2], 1) if i + 1 < len(rows) else np.concatenate([rows[i], np.ones_like(rows[i])], 1) for i in range(0, len(rows), 2)], 0)
