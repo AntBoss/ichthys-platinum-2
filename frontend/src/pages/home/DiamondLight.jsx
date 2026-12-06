@@ -109,6 +109,19 @@ function sizeCanvas(c, dpr) {
   return ctx;
 }
 
+// Soft twinkles: small blooms of white light that flicker across the stones between the glints.
+function drawTwinkle(ctx, f, now) {
+  const t = (now - f.born) / f.life;
+  if (t <= 0 || t >= 1) return;
+  const a = f.peak * (t < 0.2 ? t / 0.2 : (1 - (t - 0.2) / 0.8) ** 2);
+  const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 2);
+  g.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`);
+  g.addColorStop(0.35, `rgba(255,255,255,${(a * 0.45).toFixed(3)})`);
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(f.x - f.r * 2, f.y - f.r * 2, f.r * 4, f.r * 4);
+}
+
 const PAD = 24;
 
 export function DiamondLight({ light, focus, zoom = 1 }) {
@@ -126,6 +139,8 @@ export function DiamondLight({ light, focus, zoom = 1 }) {
     let scale = 1;
     const fires = [];
     const glints = [];
+    const twinkles = [];
+    let nextTwinkle = 0;
     let nextFire = 0;
     let nextGlint = 0;
     let raf = 0;
@@ -194,11 +209,18 @@ export function DiamondLight({ light, focus, zoom = 1 }) {
         nextFire = now + (Math.random() < 0.15 ? 0.6 + Math.random() * 0.8 : 0.1 + Math.random() * 0.35);
         spawnFire(now, null, Math.random() < 0.12);
       }
+      if (now > nextTwinkle && twinkles.length < 4) {
+        nextTwinkle = now + (Math.random() < 0.15 ? 0.8 + Math.random() * 1.2 : 0.08 + Math.random() * 0.36);
+        const [px, py] = light.points[Math.floor(Math.random() * light.points.length)];
+        twinkles.push({ x: ((px + (Math.random() - 0.5) * 1.2) / 100) * w, y: ((py + (Math.random() - 0.5) * 1.2) / 100) * h, r: Math.max(1.3, (w / 240) * (2 + Math.random() * 2.5)), life: 0.18 + Math.random() * 0.42, born: now, peak: 0.35 + Math.random() * 0.55 });
+      }
+      for (let i = twinkles.length - 1; i >= 0; i -= 1) if (now - twinkles[i].born > twinkles[i].life) twinkles.splice(i, 1);
       for (let i = fires.length - 1; i >= 0; i -= 1) if (now - fires[i].born > fires[i].life) fires.splice(i, 1);
       for (let i = glints.length - 1; i >= 0; i -= 1) if (now - glints[i].born > glints[i].life) glints.splice(i, 1);
       ctx.clearRect(0, 0, w, h);
       rctx.clearRect(0, 0, w + PAD * 2, h + PAD * 2);
       fires.forEach((f) => drawFire(ctx, f, now));
+      twinkles.forEach((f) => drawTwinkle(ctx, f, now));
       glints.forEach((f) => drawGlint(ctx, rctx, f, now));
       if (visible) raf = requestAnimationFrame(tick);
     };
