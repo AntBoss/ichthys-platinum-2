@@ -12,18 +12,30 @@ import { drawBubble } from "@/components/MigratingFish";
 const ease = (p) => p * p * (3 - 2 * p);
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
-function framingAt(keys, time, linear) {
+// A continuous camera: a smooth (C1) cubic curve through the keys, timed to the footage, so the
+// framing never stops and starts or changes pace abruptly between keys.
+function framingAt(keys, time) {
+  const n = keys.length;
   if (time <= keys[0][0]) return keys[0].slice(1);
-  for (let i = 1; i < keys.length; i += 1) {
-    if (time <= keys[i][0]) {
-      const [t0, ...a] = keys[i - 1];
-      const [t1, ...b] = keys[i];
-      const p = (time - t0) / (t1 - t0);
-      const e = linear ? p : ease(p);
-      return a.map((v, k) => v + (b[k] - v) * e);
-    }
-  }
-  return keys[keys.length - 1].slice(1);
+  if (time >= keys[n - 1][0]) return keys[n - 1].slice(1);
+  let i = 1;
+  while (time > keys[i][0]) i += 1;
+  const [t0, ...p0] = keys[i - 1];
+  const [t1, ...p1] = keys[i];
+  const h = t1 - t0;
+  const slope = (j, k) => {
+    if (j <= 0 || j >= n - 1) return 0;
+    const [ta, ...a] = keys[j - 1];
+    const [tb, ...b] = keys[j];
+    const [tc, ...c] = keys[j + 1];
+    return ((b[k] - a[k]) / (tb - ta) + (c[k] - b[k]) / (tc - tb)) / 2;
+  };
+  const s = (time - t0) / h;
+  const h00 = 2 * s ** 3 - 3 * s ** 2 + 1;
+  const h10 = s ** 3 - 2 * s ** 2 + s;
+  const h01 = -2 * s ** 3 + 3 * s ** 2;
+  const h11 = s ** 3 - s ** 2;
+  return p0.map((v, k) => h00 * v + h10 * h * slope(i - 1, k) + h01 * p1[k] + h11 * h * slope(i, k));
 }
 
 // Keep the focus point where the scaled footage still covers the whole box.
@@ -68,7 +80,7 @@ export function VideoMorph({ it }) {
     const c = fizz.current;
     const ctx = c.getContext("2d");
     let curA = covered(framingAt(m.fish, 0));
-    let curB = covered(framingAt(m.pendant, 0, true));
+    let curB = covered(framingAt(m.pendant, 0));
     let last = performance.now();
     let raf = 0;
     let t = 0;
@@ -81,17 +93,18 @@ export function VideoMorph({ it }) {
       const time = a.currentTime || 0;
       // Keep the pendant layer in step with the fish layer (firmly while it is still hidden).
       if (!a.paused && Math.abs(b.currentTime - time) > (time < m.fade[0] - 0.3 ? 0.04 : 0.15)) b.currentTime = time;
-      // A soft follow on top of the eased paths, so even a restart glides back instead of jumping.
-      const f = Math.min(1, dt * 5);
+      // A light follow on top of the path: imperceptible in playback, but a restart glides back.
+      const f = Math.min(1, dt * 10);
       const wa = covered(framingAt(m.fish, time));
-      const wb = covered(framingAt(m.pendant, time, true));
+      const wb = covered(framingAt(m.pendant, time));
       curA = curA.map((v, i) => v + (wa[i] - v) * f);
       curB = curB.map((v, i) => v + (wb[i] - v) * f);
       place(fishLayer.current, curA);
       place(pendLayer.current, curB);
       pendLayer.current.style.opacity = ease(clamp((time - m.fade[0]) / (m.fade[1] - m.fade[0]))).toFixed(3);
 
-      // Bubbles rise from the fish as it becomes the pendant, then thin out and fade away.
+      // Bubbles stream from the fish as it becomes the pendant, then thin out and fade away.
+      // Those drifting over the diamonds catch a brief, tiny glint of light.
       const W = c.clientWidth;
       const H = c.clientHeight;
       if (c.width !== Math.round(W * 2)) {
@@ -102,13 +115,46 @@ export function VideoMorph({ it }) {
       ctx.clearRect(0, 0, W, H);
       const [b0, b1] = m.bubbles;
       if (!a.paused && time > b0 && time < b1 && t > nextBubble) {
-        const live = 1 - (time - b0) / (b1 - b0);
-        nextBubble = t + 0.05 + (1 - live) * 0.25;
+        const p = (time - b0) / (b1 - b0);
+        const live = Math.sin(Math.PI * Math.min(1, p * 1.25));
+        nextBubble = t + 0.02 + (1 - live) * 0.14;
         const s = W / 600;
-        bubbles.push({ x: W * (0.5 + (Math.random() - 0.5) * 0.42), y: H * (0.5 + (Math.random() - 0.3) * 0.36), r: (1.2 + Math.random() * 2.6) * s, rise: (16 + Math.random() * 26) * s, wob: 1.5 + Math.random() * 1.5, ph: Math.random() * 6.28, born: t, life: 1.4 + Math.random() * 1.4 });
+        const n = live > 0.6 && Math.random() < 0.4 ? 2 : 1;
+        for (let j = 0; j < n; j += 1) {
+          bubbles.push({ x: W * (0.5 + (Math.random() - 0.5) * 0.5), y: H * (0.5 + (Math.random() - 0.35) * 0.42), r: (1 + Math.random() * 2.6) * s, rise: (16 + Math.random() * 30) * s, wob: 1.5 + Math.random() * 1.5, ph: Math.random() * 6.28, born: t, life: 1.5 + Math.random() * 1.6, glint: 0.3 + Math.random() * 0.5 });
+        }
       }
       for (let i = bubbles.length - 1; i >= 0; i -= 1) if (t - bubbles[i].born > bubbles[i].life) bubbles.splice(i, 1);
-      bubbles.forEach((p) => drawBubble(ctx, p, t - p.born, 0, 0));
+      bubbles.forEach((p) => {
+        const age = t - p.born;
+        drawBubble(ctx, p, age, 0, 0);
+        const x = p.x + Math.sin(age * p.wob + p.ph) * 2.2;
+        const y = p.y - p.rise * age;
+        const over = Math.abs(x / W - 0.5) < 0.27 && Math.abs(y / H - 0.5) < 0.2;
+        const q = (age / p.life - p.glint) / 0.12;
+        if (!over || q < 0 || q > 1) return;
+        const g = Math.sin(Math.PI * q);
+        const r = p.r * (1.2 + 1.3 * g);
+        ctx.save();
+        ctx.globalAlpha = 0.9 * g;
+        ctx.fillStyle = "#fff";
+        ctx.shadowColor = "rgba(255, 255, 255, 0.9)";
+        ctx.shadowBlur = 4;
+        ctx.beginPath();
+        const cx = x - p.r * 0.3;
+        const cy = y - p.r * 0.35;
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx + r * 0.16, cy - r * 0.16);
+        ctx.lineTo(cx + r, cy);
+        ctx.lineTo(cx + r * 0.16, cy + r * 0.16);
+        ctx.lineTo(cx, cy + r);
+        ctx.lineTo(cx - r * 0.16, cy + r * 0.16);
+        ctx.lineTo(cx - r, cy);
+        ctx.lineTo(cx - r * 0.16, cy - r * 0.16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
