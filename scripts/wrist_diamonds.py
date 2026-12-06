@@ -34,6 +34,10 @@ d = ImageDraw.Draw(big)
 d.polygon([(x * S, y * S) for x, y in lens(*HALO)], fill=255)
 hl = HALO
 d.polygon([(x * S, y * S) for x, y in lens(hl[0], hl[1], hl[2] - 7, hl[3] - 6, hl[4])], fill=0)
+# Only the lower pave remains in the photograph: clear the halo above the stone's long axis.
+ca, sa = np.cos(np.radians(hl[4])), np.sin(np.radians(hl[4]))
+top = [(hl[0] + u * ca - v * sa - BOX[0], hl[1] + u * sa + v * ca - BOX[1]) for u, v in ((-90, 1), (90, 1), (90, -60), (-90, -60))]
+d.polygon([(x * S, y * S) for x, y in top], fill=0)
 for st in STONES:
     d.polygon([(x * S, y * S) for x, y in lens(*st)], fill=255)
 mask = big.resize((W * 2, H * 2), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.8))
