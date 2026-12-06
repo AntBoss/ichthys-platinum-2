@@ -53,7 +53,7 @@ function drawFire(ctx, f, now) {
   const hue = f.hue + f.drift * t; // the colours slide through the spectrum as the light moves
   const [x0, y0, x1, y1] = f.axis;
   const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  [0, 0.5, 1].forEach((s, k) => g.addColorStop(s, `hsla(${(hue + k * 38) % 360}, 88%, ${60 + k * 4}%, ${(a * (k === 1 ? 1 : 0.7)).toFixed(3)})`));
+  [0, 0.5, 1].forEach((s, k) => g.addColorStop(s, `hsla(${(hue + k * 30) % 360}, 58%, ${68 + k * 3}%, ${(a * (k === 1 ? 1 : 0.55)).toFixed(3)})`));
   ctx.fillStyle = g;
   f.polys.forEach((p) => {
     ctx.beginPath();
@@ -175,18 +175,22 @@ export function DiamondLight({ light, focus, zoom = 1 }) {
           if (d < best) { best = d; i = k; }
         });
       }
-      const polys = [list[i]];
-      // the light often spills across neighbouring facets
-      if (Math.random() < 0.6) polys.push(list[(i + 4) % list.length]);
-      if (Math.random() < 0.35) polys.push(list[(i + list.length - 4) % list.length]);
-      if (Math.random() < 0.3) polys.push(list[i % 4 === 0 ? i + 1 : i - 1]);
+      // A delicate flash: a sliver of a single facet, drawn toward that facet's own centre so it
+      // keeps the facet's angular shape; only occasionally does it reach a neighbour.
+      const shrink = (p, k) => {
+        const cx = (p[0][0] + p[1][0] + p[2][0]) / 3;
+        const cy = (p[0][1] + p[1][1] + p[2][1]) / 3;
+        return p.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
+      };
+      const polys = [shrink(list[i], 0.45 + Math.random() * 0.25)];
+      if (Math.random() < 0.12) polys.push(shrink(list[(i + 4) % list.length], 0.4 + Math.random() * 0.2));
       const xs = polys.flat().map((p) => p[0]);
       const ys = polys.flat().map((p) => p[1]);
       const th = Math.random() * Math.PI;
       const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
       const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
       const r = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 1;
-      fires.push({ polys, axis: [cx - Math.cos(th) * r, cy - Math.sin(th) * r, cx + Math.cos(th) * r, cy + Math.sin(th) * r], hue: 250 + Math.random() * 120, drift: (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 80), peak: strong ? 0.75 + Math.random() * 0.15 : 0.42 + Math.random() * 0.28, life: 0.45 + Math.random() * 0.7, born: now });
+      fires.push({ polys, axis: [cx - Math.cos(th) * r, cy - Math.sin(th) * r, cx + Math.cos(th) * r, cy + Math.sin(th) * r], hue: 250 + Math.random() * 120, drift: (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 80), peak: strong ? 0.42 + Math.random() * 0.12 : 0.22 + Math.random() * 0.16, life: 0.3 + Math.random() * 0.5, born: now });
     };
 
     const tick = (ms) => {
