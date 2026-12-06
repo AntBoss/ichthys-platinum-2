@@ -102,6 +102,9 @@
   transform: translateX(-120%) skewX(-12deg); opacity: 0;
   animation: pave-glint 9s cubic-bezier(0.45, 0, 0.25, 1) 1.6s infinite;
 }
+/* On pale footage the same glint needs a little more light, and the sparks a faint shade, to read. */
+.pave-glint.on-light i { background: linear-gradient(100deg, rgba(255,255,255,0) 0%, rgba(255,250,240,0.11) 32%, rgba(255,255,255,0.42) 50%, rgba(255,250,240,0.11) 68%, rgba(255,255,255,0) 100%); }
+.on-light .pave-spark { filter: drop-shadow(0 0 1.5px rgba(96, 84, 74, 0.45)) drop-shadow(0 0 4px rgba(255, 255, 255, 0.95)); }
 .pave-spark {
   position: absolute; pointer-events: none; transform: translate(-50%, -50%) scale(0) rotate(0deg); opacity: 0;
   filter: drop-shadow(0 0 3px rgba(255,255,255,0.9));

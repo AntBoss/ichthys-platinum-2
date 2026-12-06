@@ -6,7 +6,7 @@ import { Ornament } from "@/components/Ornament";
 import { DiamondNotes } from "@/pages/home/DiamondNotes";
 
 function Shot({ it, ratio, priority = false }) {
-  if (it.video) return <VideoShot it={it} ratio={ratio} />;
+  if (it.video) return <VideoShot it={it} />;
   const zoom = Number(it.zoom) || 1;
   return (
     <figure className={`group relative w-full overflow-hidden ${it.contain ? "bg-porcelain" : it.dark ? "bg-ink" : "bg-[#F4EBEB]"} ${ratio}`}>
@@ -25,7 +25,9 @@ function Shot({ it, ratio, priority = false }) {
 }
 
 // A silent film that plays once when it scrolls into view, then rests on its final frame.
-function VideoShot({ it, ratio }) {
+// `frame` crops it so a chosen point (the pendant in the last frame) sits dead centre, scaled
+// evenly so the widescreen box is always filled; nothing is stretched.
+function VideoShot({ it }) {
   const ref = useRef(null);
   const [ended, setEnded] = useState(false);
   useEffect(() => {
@@ -47,9 +49,11 @@ function VideoShot({ it, ratio }) {
     setEnded(false);
     v.play().catch(() => setEnded(true));
   };
+  const f = it.frame || { x: 0.5, y: 0.5, scale: 1 };
+  const box = { position: "absolute", width: `${f.scale * 100}%`, height: `${f.scale * 100}%`, left: `${50 - f.x * f.scale * 100}%`, top: `${50 - f.y * f.scale * 100}%` };
   return (
     <>
-      <figure className={`relative w-full overflow-hidden bg-[#F4EBEB] ${ratio}`}>
+      <figure className="relative aspect-video w-full overflow-hidden bg-[#F4EBEB]" data-testid="creation-video-frame">
         <video
           ref={ref}
           src={mediaUrl(it.video)}
@@ -59,10 +63,21 @@ function VideoShot({ it, ratio }) {
           disablePictureInPicture
           aria-label={it.alt}
           onEnded={() => setEnded(true)}
-          className="h-full w-full object-cover"
-          style={{ objectPosition: it.focus || "50% 50%" }}
+          className="max-w-none"
+          style={box}
           data-testid="creation-video"
         />
+        {ended && it.glintMask && (
+          // The same slow glint as the pendant in the story, clipped to the diamonds of the final frame.
+          <div className="on-light pointer-events-none" style={box} aria-hidden="true">
+            <span className="pave-glint on-light" style={{ WebkitMaskImage: `url("${it.glintMask}")`, maskImage: `url("${it.glintMask}")` }} data-testid="creation-video-glint"><i /></span>
+            {(it.sparks || []).map(([x, y, sz]) => (
+              <svg key={`${x}-${y}`} viewBox="-10 -10 20 20" className="pave-spark" style={{ left: `${x}%`, top: `${y}%`, width: sz, height: sz, animationDelay: `${(1.6 + 9 * (0.06 + 0.52 * (x / 100))).toFixed(2)}s` }}>
+                <path d="M0,-10 L1.4,-1.4 L10,0 L1.4,1.4 L0,10 L-1.4,1.4 L-10,0 L-1.4,-1.4 Z" fill="#fff" />
+              </svg>
+            ))}
+          </div>
+        )}
       </figure>
       <div className="mt-5 flex justify-center">
         <button type="button" onClick={replay} className={`inline-flex items-center gap-2 text-[0.66rem] uppercase tracking-[0.26em] text-ink transition-colors hover:text-bordeaux ${ended ? "opacity-100" : "opacity-60"}`} data-testid="creation-video-replay">
