@@ -1,145 +1,382 @@
 import { useEffect, useRef, useState } from "react";
-import { FISH_SRC, drawCurrent, drawFish, schoolPose } from "@/components/FooterSchool";
-import { inFlight, getMigrants, subscribe } from "@/lib/escapedFish";
+import { getMigrants, inFlight, splashAt, subscribe } from "@/lib/escapedFish";
 
+// Pink butterfly koi released from the jewellery box: they twirl up out of the box, drift down the
+// page trailing bubbles, splash into the water around ZAIR and keep dancing there for the visit.
+// Drawn in the page's engraved-line manner: fine rose-brown ink over soft, translucent pink washes.
 const TAU = Math.PI * 2;
-const FLIGHT_ALPHA = 0.72;
+const INK = "rgba(112, 52, 60, 0.78)";
+const INK_SOFT = "rgba(112, 52, 60, 0.34)";
+const WATER = "#8A6E55";
+const BODY = "rgba(238, 190, 192, 0.72)";
+const MARK = "rgba(214, 138, 148, 0.42)";
+const FIN = "rgba(242, 200, 202, 0.24)";
+const FIN_INK = "rgba(112, 52, 60, 0.55)";
+const FLIGHT_ALPHA = 0.88;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (p) => p * p * (3 - 2 * p);
+const rnd = (a, b) => a + Math.random() * (b - a);
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-// Where the school is: a fish's own slot once the footer publishes it, else the footer itself.
-function targetOf(m) {
-  if (m.slot && performance.now() - m.slot.at < 400) return m.slot;
-  const el = document.querySelector('[data-testid="footer-school"]');
-  if (!el) return { x: window.innerWidth / 2, y: document.documentElement.scrollHeight - 200 };
-  const r = el.getBoundingClientRect();
-  return { x: r.left + window.scrollX + r.width / 2, y: r.top + window.scrollY + r.height / 2 };
+// Half-width of the body along its length (0 = snout, 1 = root of the tail), as seen from above.
+const PROFILE = [[0, 0.1], [0.04, 0.55], [0.14, 0.88], [0.3, 1], [0.46, 0.94], [0.62, 0.72], [0.78, 0.45], [0.9, 0.27], [1, 0.2]];
+const halfWidth = (s) => {
+  for (let i = 1; i < PROFILE.length; i += 1) {
+    const [s1, w1] = PROFILE[i];
+    const [s0, w0] = PROFILE[i - 1];
+    if (s <= s1) return w0 + (w1 - w0) * smooth((s - s0) / (s1 - s0));
+  }
+  return PROFILE[PROFILE.length - 1][1];
+};
+
+/* ---------- where the pond is ---------- */
+function pond() {
+  const img = document.querySelector('[data-testid="footer-school"] img');
+  if (!img) return null;
+  const r = img.getBoundingClientRect();
+  if (!r.width) return null;
+  return { x: r.left + window.scrollX + r.width / 2, y: r.top + window.scrollY + r.height / 2, R: r.width / 2, ry: Math.max(r.height * 0.9, r.width * 0.2), vis: r.bottom > -200 && r.top < window.innerHeight + 200 };
 }
 
-const rnd = (a, b) => a + Math.random() * (b - a);
-
-// After venturing off screen a fish slips back in from a side, level with the jewellery box.
-function reenter(m) {
-  const s = Math.random() < 0.5 ? -1 : 1;
-  const vh = window.innerHeight;
-  m.returned = true;
-  m.x = window.scrollX + (s < 0 ? -m.w : window.innerWidth + m.w);
-  m.y = window.scrollY + clamp(m.boxMid - window.scrollY, vh * 0.25, vh * 0.75) + rnd(-50, 50);
-  m.heading = s < 0 ? rnd(0.1, 0.45) : Math.PI - rnd(0.1, 0.45);
-  m.side = -s;
-  m.speed = Math.max(m.speed, 260);
-  if (m.stage === "explore") toMigrate(m);
-}
-
-function toMigrate(m) {
-  m.stage = "migrate";
-  const far = targetOf(m);
-  m.d0 = Math.hypot(far.x - m.x, far.y - m.y);
-  m.vmax = clamp(m.d0 / 6, 480, 1150) * m.cruise;
-}
-
-function step(m, dt) {
-  m.age += dt;
-  if (m.handoff) return;
-  m.alpha = FLIGHT_ALPHA * smooth(clamp((m.age - m.reveal) / 0.45));
-  if (m.age < m.reveal) return;
-  const exploring = m.stage === "explore";
-  const tg = exploring ? m.explore : targetOf(m);
-  const ddx = tg.x - m.x;
-  const ddy = tg.y - m.y;
-  const d = Math.hypot(ddx, ddy) || 1;
-  if (exploring && (d < 70 || m.age > m.reveal + m.roam)) toMigrate(m);
-  const vx = m.x - window.scrollX;
-  const vy = m.y - window.scrollY;
-  if (!m.returned && !m.settle && (vx < -m.w || vx > window.innerWidth + m.w || vy < -m.w)) reenter(m);
-  // Organic steering: a gentle wander, eased turning with a limited turn rate. Wide turns always
-  // sweep outward, so rising fish arc over and down instead of doubling back.
-  const wander = (0.4 * Math.sin(m.age * 1.3 + m.seed) + 0.18 * Math.sin(m.age * 3.1 + m.seed * 2)) * clamp(d / 700);
-  let diff = wrapAngle(Math.atan2(ddy, ddx) + wander - m.heading);
-  if (Math.abs(diff) > 1.6) diff = m.side * Math.abs(diff);
-  const rate = m.turn;
-  m.heading += clamp(diff * Math.min(1, dt * 2.4), -rate * dt, rate * dt);
-  let want = exploring ? m.pace * m.cruise : m.vmax * clamp(d / 420, 0.32, 1);
-  // Settling in: the fish slows to the school's unhurried pace as it changes into a school fish.
-  if (m.settle > 0) want += (m.slot.calm - want) * smooth(m.settle);
-  m.speed += (want - m.speed) * Math.min(1, dt * (m.settle > 0 ? 2.6 : 1.1));
-  m.x += Math.cos(m.heading) * m.speed * dt;
-  m.y += Math.sin(m.heading) * m.speed * dt;
-  m.phase += dt * TAU * (1.3 + m.speed / 420) * m.beat;
-  if (!exploring && m.slot && (m.settle > 0 || d < Math.max(m.slot.w * 2.6, 220))) {
-    m.settle = Math.min(1, m.settle + dt / 1.2);
-    // Fully a school fish now: hand its exact position, speed and heading to the school.
-    if (m.settle >= 1) m.handoff = { x: m.x, y: m.y, vx: Math.cos(m.heading) * m.speed, vy: Math.sin(m.heading) * m.speed, phase: m.phase };
+/* ---------- the spine: the body follows the path its head has swum ---------- */
+function record(k) {
+  const h = k.hist[0];
+  if (!h || Math.hypot(k.x - h.x, k.y - h.y) > 1.2) k.hist.unshift({ x: k.x, y: k.y });
+  let len = 0;
+  for (let i = 1; i < k.hist.length; i += 1) {
+    len += Math.hypot(k.hist[i].x - k.hist[i - 1].x, k.hist[i].y - k.hist[i - 1].y);
+    if (len > k.L * 2.3 + 30) {
+      k.hist.length = i + 1;
+      break;
+    }
   }
 }
 
-// A tiny, quickly fading wake in the same hand as the school's currents.
-function trail(m, trails, t) {
-  if (m.age < m.reveal || m.settle > 0.5 || t < m.trailAt) return;
-  m.trailAt = t + rnd(0.3, 0.6);
-  const back = m.w * rnd(0.6, 0.9);
-  const a = Math.cos(m.heading) < 0 ? m.heading + Math.PI : m.heading;
-  trails.push({
-    x: m.x - Math.cos(m.heading) * back + rnd(-3, 3),
-    y: m.y - Math.sin(m.heading) * back + rnd(-3, 3),
-    angle: a + rnd(-0.12, 0.12),
-    born: t,
-    life: rnd(0.45, 0.8),
-    len: m.w * rnd(0.3, 0.55),
-    amp: rnd(1.2, 2),
-    k: rnd(1, 1.6),
-    ph: rnd(0, TAU),
-    flow: rnd(1.2, 2),
-    drift: 0,
-    alpha: rnd(0.3, 0.42) * (1 - m.settle * 2),
-    lw: 0.6,
+function along(k, d) {
+  const H = k.hist;
+  let acc = 0;
+  for (let i = 1; i < H.length; i += 1) {
+    const seg = Math.hypot(H[i].x - H[i - 1].x, H[i].y - H[i - 1].y);
+    if (acc + seg >= d && seg > 0) {
+      const f = (d - acc) / seg;
+      return { x: H[i - 1].x + (H[i].x - H[i - 1].x) * f, y: H[i - 1].y + (H[i].y - H[i - 1].y) * f };
+    }
+    acc += seg;
+  }
+  const a = H[H.length - 1];
+  const b = H[H.length - 2] || { x: a.x + Math.cos(k.heading), y: a.y + Math.sin(k.heading) };
+  const n = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  return { x: a.x + ((a.x - b.x) / n) * (d - acc), y: a.y + ((a.y - b.y) / n) * (d - acc) };
+}
+
+// Points along the spine with their normals and a travelling body wave.
+function spine(k, from, to, n, wave) {
+  const pts = [];
+  for (let i = 0; i <= n; i += 1) pts.push(along(k, k.L * (from + ((to - from) * i) / n)));
+  return pts.map((p, i) => {
+    const q = pts[Math.min(n, i + 1)];
+    const o = pts[Math.max(0, i - 1)];
+    const tx = q.x - o.x;
+    const ty = q.y - o.y;
+    const tl = Math.hypot(tx, ty) || 1;
+    const nx = -ty / tl;
+    const ny = tx / tl;
+    const s = from + ((to - from) * i) / n;
+    const lat = wave(s);
+    return { x: p.x + nx * lat, y: p.y + ny * lat, nx, ny, s };
   });
 }
 
-function draw(ctx, img, sketch, m) {
-  const s = m.slot;
-  const e = smooth(m.settle);
-  const k = s && m.d0 ? clamp(1 - Math.hypot(s.x - m.x, s.y - m.y) / m.d0) : 0;
-  const w0 = s ? m.w + (s.w - m.w) * k : m.w;
-  const w = s ? w0 + (s.w - w0) * e : w0;
-  // Free-swimming pose (faces its heading) blended into the exact pose the school will draw it in.
-  const c = Math.cos(m.heading);
-  const sn = Math.sin(m.heading);
-  const flip = c < 0 ? -1 : 1;
-  const free = [c, sn, -sn * flip, c * flip];
-  const p = schoolPose(c, sn, 1);
-  const pc = Math.cos(p.rot);
-  const ps = Math.sin(p.rot);
-  const school = [pc * p.sx, ps * p.sx, -ps * p.sy, pc * p.sy];
-  const mx = free.map((v, i) => v + (school[i] - v) * e);
-  ctx.save();
-  ctx.translate(m.x - window.scrollX, m.y - window.scrollY);
-  ctx.transform(mx[0], mx[1], mx[2], mx[3], 0, 0);
-  ctx.globalAlpha = m.alpha * (1 - e);
-  if (e < 1) drawFish(ctx, img, w, m.phase);
-  if (e > 0 && sketch.naturalWidth) {
-    ctx.globalAlpha = p.alpha * Math.min(1, e * 1.5);
-    drawFish(ctx, sketch, w, m.phase);
+/* ---------- drawing ---------- */
+const smoothPath = (ctx, pts, close) => {
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    ctx.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
   }
+  const e = pts[pts.length - 1];
+  ctx.lineTo(e[0], e[1]);
+  if (close) ctx.closePath();
+};
+
+function drawFin(ctx, edgeOut, edgeIn, rays) {
+  ctx.beginPath();
+  smoothPath(ctx, [...edgeOut, ...[...edgeIn].reverse()], true);
+  ctx.fillStyle = FIN;
+  ctx.fill();
+  ctx.strokeStyle = FIN_INK;
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+  // Fine rays, like the engraved fins elsewhere on the page.
+  ctx.strokeStyle = INK_SOFT;
+  ctx.lineWidth = 0.5;
+  rays.forEach((f) => {
+    ctx.beginPath();
+    const ray = edgeOut.map((p, i) => [edgeIn[i][0] + (p[0] - edgeIn[i][0]) * f, edgeIn[i][1] + (p[1] - edgeIn[i][1]) * f]);
+    smoothPath(ctx, ray, false);
+    ctx.stroke();
+  });
+}
+
+function drawKoi(ctx, k, ox, oy) {
+  const L = k.L;
+  const W = L * 0.15;
+  const ph = k.ph;
+  const fl = k.fl;
+  const wave = (s) => Math.sin(ph - s * 5.5) * L * 0.045 * s * s;
+  const body = spine(k, 0, 1, 14, wave);
+  const tail = spine(k, 0.94, 1.85, 12, (s) => wave(Math.min(s, 1)) + Math.sin(fl * 1.15 - (s - 1) * 4.2) * L * 0.1 * (s - 0.94) ** 1.3);
+  const P = (p, off) => [p.x + p.nx * off - ox, p.y + p.ny * off - oy];
+
+  ctx.save();
+  ctx.globalAlpha = k.alpha;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  // Butterfly tail: two long, softly forked veils that ripple a beat behind the body.
+  [-1, 1].forEach((side) => {
+    const out = tail.map((p, i) => {
+      const u = i / (tail.length - 1);
+      const spread = W * (0.25 + 1.3 * Math.sin(u * Math.PI * 0.55)) * (1 + 0.25 * Math.sin(fl * 1.7 - u * 5 + side));
+      return P(p, side * spread);
+    });
+    const inn = tail.map((p, i) => {
+      const u = i / (tail.length - 1);
+      return P(p, side * W * (0.1 + 0.12 * u) * (1 + 0.6 * Math.sin(fl * 1.3 - u * 4 + side * 2)));
+    });
+    drawFin(ctx, out, inn, [0.25, 0.5, 0.75]);
+  });
+
+  // Long pectoral and pelvic fins trail back from the body, fluttering on their own.
+  [[0.18, 0.5, 1.45, 0], [0.55, 0.3, 0.75, 1.7]].forEach(([at, len, size, lag]) => {
+    const seg = spine(k, at, at + len, 8, (s) => wave(Math.min(1, s)));
+    [-1, 1].forEach((side) => {
+      const out = seg.map((p, i) => {
+        const u = i / (seg.length - 1);
+        const flare = W * size * (Math.sin(Math.PI * Math.min(1, u * 0.85 + 0.08)) * 0.85 + 0.25 * u) * (1 + 0.32 * Math.sin(fl * 1.9 - u * 3.6 + side * 0.9 + lag));
+        return P(p, side * (W * halfWidth(Math.min(1, p.s)) * 0.9 + flare));
+      });
+      const inn = seg.map((p) => P(p, side * W * halfWidth(Math.min(1, p.s)) * 0.85));
+      drawFin(ctx, out, inn, [0.3, 0.55, 0.8]);
+    });
+  });
+
+  // Body: a soft pink wash, a few deeper blush markings and a fine inked outline.
+  const left = body.map((p) => P(p, W * halfWidth(p.s)));
+  const right = body.map((p) => P(p, -W * halfWidth(p.s)));
+  ctx.beginPath();
+  smoothPath(ctx, [...left, ...[...right].reverse()], true);
+  ctx.fillStyle = BODY;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = MARK;
+  k.marks.forEach(([s, off, r]) => {
+    const p = body[Math.round(s * 14)];
+    const [mx, my] = P(p, off * W);
+    ctx.beginPath();
+    ctx.ellipse(mx, my, r * W, r * W * 0.7, Math.atan2(p.ny, p.nx), 0, TAU);
+    ctx.fill();
+  });
+  // Engraved scales: tiny arcs in rows down the back.
+  ctx.strokeStyle = INK_SOFT;
+  ctx.lineWidth = 0.45;
+  for (let i = 3; i <= 12; i += 1) {
+    const p = body[i];
+    const hw = W * halfWidth(p.s);
+    for (let j = -2; j <= 2; j += 1) {
+      const off = (j + (i % 2) * 0.5) * hw * 0.34;
+      if (Math.abs(off) > hw * 0.8) continue;
+      const [sx, sy] = P(p, off);
+      const a = Math.atan2(-p.nx, p.ny);
+      ctx.beginPath();
+      ctx.arc(sx, sy, hw * 0.2, a - 1.2, a + 1.2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  ctx.beginPath();
+  smoothPath(ctx, [...left, ...[...right].reverse()], true);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.85;
+  ctx.stroke();
+
+  // Dorsal fin: a fine ruffled ribbon running down the spine.
+  ctx.beginPath();
+  smoothPath(ctx, body.slice(4, 12).map((p, i) => P(p, Math.sin(fl * 2.2 - i * 0.9) * W * 0.16)), false);
+  ctx.strokeStyle = INK_SOFT;
+  ctx.lineWidth = 0.7;
+  ctx.stroke();
+
+  // Head: gill line, eyes and two fine barbels.
+  const g = body[3];
+  ctx.beginPath();
+  smoothPath(ctx, [-0.7, -0.35, 0, 0.35, 0.7].map((f) => {
+    const [x, y] = P(g, f * W * halfWidth(g.s));
+    return [x - g.ny * Math.abs(f) * W * 0.25, y + g.nx * Math.abs(f) * W * 0.25];
+  }), false);
+  ctx.strokeStyle = INK_SOFT;
+  ctx.lineWidth = 0.55;
+  ctx.stroke();
+  const e = body[1];
+  ctx.fillStyle = INK;
+  [-1, 1].forEach((side) => {
+    const [x, y] = P(e, side * W * halfWidth(e.s) * 0.62);
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(0.9, W * 0.09), 0, TAU);
+    ctx.fill();
+  });
+  const m = body[0];
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 0.5;
+  [-1, 1].forEach((side) => {
+    const [x0, y0] = P(m, side * W * 0.12);
+    const fx = -m.ny;
+    const fy = m.nx;
+    const sway = Math.sin(fl * 1.4 + side) * 0.35;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(x0 + (fx * 0.3 + m.nx * side) * W * 0.9, y0 + (fy * 0.3 + m.ny * side) * W * 0.9, x0 + (fx * (0.2 + sway) + m.nx * side * 1.6) * W, y0 + (fy * (0.2 + sway) + m.ny * side * 1.6) * W);
+    ctx.stroke();
+  });
   ctx.restore();
 }
 
-// A full-window layer above the page so released fish stay visible on their whole migration.
+// Bubbles: tiny inked rings with a glint, rising, wavering and fading like the water lines.
+function drawBubble(ctx, b, age, ox, oy) {
+  const p = age / b.life;
+  const x = b.x - ox + Math.sin(age * b.wob + b.ph) * 2.2;
+  const y = b.y - oy - b.rise * age;
+  const r = b.r * (1 + 0.25 * p);
+  ctx.save();
+  ctx.globalAlpha = 0.6 * Math.min(1, age * 4) * (1 - p) ** 1.3;
+  ctx.fillStyle = "rgba(255, 252, 248, 0.45)";
+  ctx.strokeStyle = WATER;
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.42, Math.PI * 1.05, Math.PI * 1.6);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- swimming ---------- */
+function steer(k, tx, ty, dt, wanderAmt) {
+  const d = Math.hypot(tx - k.x, ty - k.y) || 1;
+  const wander = (0.45 * Math.sin(k.age * 1.1 + k.seed) + 0.2 * Math.sin(k.age * 2.7 + k.seed * 2)) * wanderAmt;
+  let diff = wrapAngle(Math.atan2(ty - k.y, tx - k.x) + wander - k.heading);
+  if (Math.abs(diff) > 1.6) diff = k.side * Math.abs(diff);
+  k.heading += clamp(diff * Math.min(1, dt * 2.2), -k.turn * dt, k.turn * dt);
+  return d;
+}
+
+function reenter(k) {
+  const s = Math.random() < 0.5 ? -1 : 1;
+  const vh = window.innerHeight;
+  const nx = window.scrollX + (s < 0 ? -k.L : window.innerWidth + k.L);
+  const ny = window.scrollY + clamp(k.boxMid - window.scrollY, vh * 0.25, vh * 0.75) + rnd(-50, 50);
+  k.x = nx;
+  k.y = ny;
+  k.heading = s < 0 ? rnd(0.1, 0.45) : Math.PI - rnd(0.1, 0.45);
+  k.hist = [{ x: k.x, y: k.y }, { x: k.x - Math.cos(k.heading) * k.L * 2.5, y: k.y - Math.sin(k.heading) * k.L * 2.5 }];
+  k.side = -s;
+  k.returned = true;
+  if (k.stage !== "migrate") toMigrate(k);
+}
+
+function toMigrate(k) {
+  k.stage = "migrate";
+  const p = pond();
+  k.d0 = p ? Math.hypot(p.x - k.x, p.y - k.y) : 2000;
+  k.vmax = clamp(k.d0 / 8, 340, 820) * k.cruise;
+}
+
+function step(k, dt, P, bubbles, t) {
+  k.age += dt;
+  k.alpha = FLIGHT_ALPHA * smooth(clamp((k.age - k.reveal) / 0.4));
+  if (k.age < k.reveal) return;
+  let want;
+  if (k.stage === "twirl") {
+    // An underwater pirouette: tight spinning loops that rise and drift outward as they unwind.
+    const p = clamp((k.age - k.reveal) / k.twirl);
+    k.heading += k.spin * (1 - p) ** 1.1 * dt + Math.sin(k.age * 2 + k.seed) * 0.6 * dt;
+    k.x += k.side * k.drift * (1 - p * 0.6) * dt;
+    k.y -= k.lift * (1 - p * 0.5) * dt;
+    want = k.pace * 0.75;
+    if (p >= 1) k.stage = "explore";
+  } else if (k.stage === "explore") {
+    const d = steer(k, k.explore.x, k.explore.y, dt, clamp(1));
+    want = k.pace;
+    if (d < 70 || k.age > k.reveal + k.twirl + k.roam) toMigrate(k);
+  } else if (k.stage === "migrate") {
+    if (!P) return;
+    const tx = P.x + k.home.x * P.R;
+    const ty = P.y + k.home.y * P.ry;
+    const d = steer(k, tx, ty, dt, clamp(Math.hypot(tx - k.x, ty - k.y) / 700));
+    want = k.vmax * clamp(d / 520, 0.28, 1);
+    const inside = ((k.x - P.x) / P.R) ** 2 + ((k.y - P.y) / P.ry) ** 2 < 0.8;
+    if (inside) {
+      // Into the water: a small splash, and the koi joins the others around ZAIR.
+      if (P.vis) splashAt(k.x, k.y);
+      k.joined = true;
+      k.stage = "pond";
+      k.x -= P.x;
+      k.y -= P.y;
+      k.hist = k.hist.map((h) => ({ x: h.x - P.x, y: h.y - P.y }));
+      k.orbit = Math.atan2(k.y / P.ry, k.x / P.R);
+    }
+  } else {
+    // In the pond: loosely circling ZAIR on its own path, sometimes against the school,
+    // with an occasional slow pirouette.
+    if (!P) return;
+    k.orbit += k.dir * k.orbitRate * (1 + 0.4 * Math.sin(t * 0.21 + k.seed)) * dt;
+    const r = 0.62 + 0.3 * Math.sin(t * 0.13 + k.seed * 3) + 0.08 * Math.sin(t * 0.47 + k.seed);
+    const tx = Math.cos(k.orbit) * r * P.R;
+    const ty = Math.sin(k.orbit) * r * P.ry * 0.75;
+    if (t > k.nextSpin) {
+      k.spinUntil = t + rnd(1.4, 2.2);
+      k.nextSpin = k.spinUntil + rnd(9, 18);
+    }
+    if (t < k.spinUntil) k.heading += k.dir * 3.2 * dt;
+    else steer(k, tx, ty, dt, 0.5);
+    want = k.calm * (1 + 0.3 * Math.sin(t * 0.37 + k.seed));
+  }
+  if (k.stage !== "pond" && k.stage !== "twirl") {
+    const vx = k.x - window.scrollX;
+    const vy = k.y - window.scrollY;
+    if (!k.returned && (vx < -k.L || vx > window.innerWidth + k.L || vy < -k.L)) reenter(k);
+  }
+  k.speed += (want - k.speed) * Math.min(1, dt * 1.2);
+  k.x += Math.cos(k.heading) * k.speed * dt;
+  k.y += Math.sin(k.heading) * k.speed * dt;
+  k.ph += dt * (4 + k.speed / 70);
+  k.fl += dt * (3.2 + k.speed / 160);
+  record(k);
+  // A trickle of bubbles: livelier while dancing and travelling, sparse once settled.
+  if (t > k.bubbleAt) {
+    const busy = k.stage !== "pond";
+    k.bubbleAt = t + (busy ? rnd(0.12, 0.32) : rnd(0.9, 1.8));
+    const n = Math.random() < 0.3 ? 2 : 1;
+    for (let i = 0; i < n; i += 1) {
+      bubbles.push({ x: k.x + rnd(-4, 4), y: k.y + rnd(-4, 4), r: rnd(1.1, 2.9) * clamp(k.L / 70, 0.7, 1.3), rise: rnd(14, 30), wob: rnd(1.5, 3), ph: rnd(0, TAU), born: t, life: rnd(1.4, 2.6), local: k.stage === "pond" });
+    }
+  }
+}
+
+/* ---------- layer ---------- */
+// A full-window layer above the page, so the koi are never clipped on their way to the pond.
 export function MigratingFish() {
-  const [on, setOn] = useState(inFlight);
+  const [on, setOn] = useState(() => getMigrants().length > 0);
   const ref = useRef(null);
   useEffect(() => {
-    return subscribe(() => setOn(inFlight()));
+    return subscribe(() => setOn(getMigrants().length > 0));
   }, []);
   useEffect(() => {
     if (!on) return undefined;
     const c = ref.current;
     const ctx = c.getContext("2d");
-    const img = new Image();
-    img.src = "/ornaments/fish-solo-filled.webp";
-    const sketch = new Image();
-    sketch.src = FISH_SRC;
     const size = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       c.width = Math.round(window.innerWidth * dpr);
@@ -148,28 +385,37 @@ export function MigratingFish() {
     };
     size();
     window.addEventListener("resize", size);
+    const bubbles = [];
     let last = performance.now();
     let raf = 0;
     let t = 0;
-    const trails = [];
+    let shown = true;
     const frame = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       t += dt;
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      const flying = getMigrants().filter((m) => !m.joined);
-      flying.forEach((m) => {
-        step(m, dt);
-        trail(m, trails, t);
-      });
-      for (let i = trails.length - 1; i >= 0; i -= 1) if (t - trails[i].born > trails[i].life) trails.splice(i, 1);
-      ctx.save();
-      ctx.translate(-window.scrollX, -window.scrollY);
-      trails.forEach((c) => drawCurrent(ctx, c, t));
-      ctx.restore();
-      if (img.naturalWidth) flying.forEach((m) => draw(ctx, img, sketch, m));
-      if (flying.length || trails.length) raf = requestAnimationFrame(frame);
-      else setOn(false);
+      const P = pond();
+      const koi = getMigrants();
+      // Once every koi is home, the layer only works while the pond is near the screen.
+      const active = inFlight() || (P && P.vis);
+      if (active || shown) ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      shown = active;
+      if (active) {
+        koi.forEach((k) => step(k, dt, P, bubbles, t));
+        for (let i = bubbles.length - 1; i >= 0; i -= 1) if (t - bubbles[i].born > bubbles[i].life) bubbles.splice(i, 1);
+        const sx = window.scrollX;
+        const sy = window.scrollY;
+        bubbles.forEach((b) => {
+          if (b.local && !P) return;
+          drawBubble(ctx, b, t - b.born, b.local ? sx - P.x : sx, b.local ? sy - P.y : sy);
+        });
+        koi.forEach((k) => {
+          if (k.stage === "pond" && !P) return;
+          if (k.age < k.reveal) return;
+          drawKoi(ctx, k, k.stage === "pond" ? sx - P.x : sx, k.stage === "pond" ? sy - P.y : sy);
+        });
+      }
+      raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => {

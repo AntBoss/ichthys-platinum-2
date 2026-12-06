@@ -19,8 +19,8 @@ export const TapHint = ({ label, testId = "box-opening-hint" }) => (
   </motion.span>
 );
 
-// Once the box is fully open, 3–5 fish scatter up and out from the pendant, explore for a moment,
-// then curve down the page to join the school circling ZAIR. Only once per page load.
+// Once the box is fully open, 3–5 pink butterfly koi twirl up out of it, explore for a moment,
+// then curve down the page into the water around ZAIR. Only once per page load.
 const rnd = (a, b) => a + Math.random() * (b - a);
 let released = false;
 const makeMigrants = (r) => {
@@ -38,16 +38,21 @@ const makeMigrants = (r) => {
     const off = i < away;
     const wx = off ? sx + (side > 0 ? W + 160 : -160) : Math.max(sx + 50, Math.min(sx + W - 50, x + side * r.width * rnd(0.3, 1.1)));
     const wy = Math.max(sy + 110, y - r.height * rnd(off ? 0.2 : 0.3, off ? 0.5 : 0.8));
+    const heading = -Math.PI / 2 + side * rnd(0.1, 0.6);
+    const L = Math.max(40, Math.min(96, r.width * rnd(0.12, 0.16)));
     return {
-      x, y, side,
-      heading: Math.atan2(wy - y, wx - x) + rnd(-0.25, 0.25),
+      x, y, side, heading, L,
+      hist: [{ x, y }, { x: x - Math.cos(heading) * L * 2.4, y: y - Math.sin(heading) * L * 2.4 }],
       explore: { x: wx, y: wy },
+      home: { x: rnd(-0.55, 0.55), y: rnd(-0.35, 0.35) },
       boxMid: sy + r.top + r.height / 2,
-      w: r.width * rnd(0.09, 0.14),
-      age: 0, reveal: rnd(0, 0.35), roam: rnd(1.4, 2.6), speed: rnd(110, 210),
-      pace: rnd(240, 520), cruise: rnd(0.85, 1.2), turn: rnd(1.6, 2.4), beat: rnd(0.85, 1.2),
-      seed: rnd(0, 6.28), phase: rnd(0, 6.28), trailAt: rnd(0.1, 0.4),
-      stage: "explore", settle: 0, joined: false, alpha: 0,
+      age: 0, reveal: rnd(0, 0.35), twirl: rnd(1.6, 2.6), roam: rnd(1.2, 2.2), speed: rnd(120, 180),
+      spin: (Math.random() < 0.5 ? -1 : 1) * rnd(3.4, 5.2), drift: rnd(30, 70), lift: rnd(70, 130),
+      pace: rnd(170, 300), cruise: rnd(0.85, 1.15), turn: rnd(1.3, 2), seed: rnd(0, 6.28),
+      ph: rnd(0, 6.28), fl: rnd(0, 6.28), bubbleAt: 0,
+      marks: Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => [rnd(0.2, 0.8), rnd(-0.5, 0.5), rnd(0.35, 0.7)]),
+      dir: Math.random() < 0.6 ? 1 : -1, orbitRate: rnd(0.1, 0.22), calm: rnd(45, 80), nextSpin: rnd(6, 14), spinUntil: 0,
+      stage: "twirl", joined: false, alpha: 0,
     };
   });
 };

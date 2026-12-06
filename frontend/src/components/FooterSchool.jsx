@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { getMigrants, inFlight, subscribe } from "@/lib/escapedFish";
+import { onSplash } from "@/lib/escapedFish";
 import { useReducedMotion } from "framer-motion";
 
 const INK = "#8A6E55";
@@ -110,19 +110,6 @@ export function FooterSchool({ logoSrc }) {
     const logo = new Image();
     logo.src = logoSrc;
     const school = makeSchool(7 + Math.floor(Math.random() * 3));
-    // Fish released from the jewellery box each get a place in the circle, shown once they arrive.
-    const known = new Set();
-    const adopt = () => {
-      getMigrants().forEach((m) => {
-        if (known.has(m)) return;
-        known.add(m);
-        const [f] = makeSchool(1);
-        f.lag = Math.random() * TAU;
-        f.mig = m;
-        school.push(f);
-      });
-    };
-    adopt();
     let swirl = 0;
     let swirlEnd = 0;
     const currents = [];
@@ -162,15 +149,11 @@ export function FooterSchool({ logoSrc }) {
         const R = lw * 0.5;
         const tilt = Math.max(0.42, (lh * 0.9) / R);
         const fishW = Math.max(40, Math.min(100, lw * 0.085));
-        adopt();
         // Each newcomer is welcomed: the school briefly quickens and gathers into a tighter swirl.
         swirl += ((t < swirlEnd ? 1 : 0) - swirl) * Math.min(1, dt * 1.4);
         // Rhythmic, gently surging orbit.
         const spin = 0.2 * (1 + 0.18 * Math.sin(t * 0.55)) * (1 + 2.4 * swirl);
         orbit += dt * spin;
-        const wr = wrap.current.getBoundingClientRect();
-        const docX = wr.left + window.scrollX;
-        const docY = wr.top + window.scrollY;
 
         const bctx = back.current.getContext("2d");
         const fctx = front.current.getContext("2d");
@@ -190,23 +173,6 @@ export function FooterSchool({ logoSrc }) {
           const y = cy + rr * tilt * 0.5 * z + lh * (f.lift * (1 - 0.45 * swirl) + 0.12 * Math.sin(t * 0.45 + f.seed));
           const dx = -Math.sin(th);
           const dy = tilt * 0.5 * Math.cos(th);
-          const m = f.mig;
-          // A released fish swimming in from the page is taken over exactly where it is, with its
-          // own speed and heading; the school's usual spring then draws it into the circle.
-          if (m && m.handoff && !m.joined) {
-            const h = m.handoff;
-            f.ox = h.x - docX - x;
-            f.oy = h.y - docY - y;
-            f.vx = h.vx - dx * rr * spin;
-            f.vy = h.vy - dy * rr * spin;
-            const hn = Math.hypot(h.vx, h.vy) || 1;
-            f.hx = h.vx / hn;
-            f.hy = h.vy / hn;
-            f.phase = h.phase;
-            f.front = 1;
-            m.joined = true;
-            swirlEnd = t + 2.4;
-          }
           f.front = Math.max(0, (f.front ?? 0) - dt / 3);
           // The cursor is food: every fish in the pond rushes to it, crowds in very close and keeps
           // circling it, jostling on small, irregular loops. Without the cursor, a damped spring
@@ -283,7 +249,6 @@ export function FooterSchool({ logoSrc }) {
           const hm = Math.hypot(f.hx, f.hy) || 1;
           f.lx = x + f.ox;
           f.ly = y + f.oy;
-          if (m && !m.joined) m.slot = { x: docX + f.lx, y: docY + f.ly, w: fishW * f.size, calm: R * spin * 1.1, at: performance.now() };
           // Startled fish stay in full view (in front of the letters) so the escape reads clearly.
           const lift = Math.max(startled ? 1 : k, f.front);
           return { f, x: x + f.ox, y: y + f.oy, z: z + lift * (1 - z) * (0.9 + 0.1 * f.front), dx: f.hx / hm, dy: f.hy / hm };
@@ -291,8 +256,7 @@ export function FooterSchool({ logoSrc }) {
 
         // Occasionally a current forms in a fish's wake, then lives on its own.
         if (t > nextCurrent && currents.length < 5) {
-          const seen = placed.filter((q) => !q.f.mig || q.f.mig.joined);
-          const p = seen[Math.floor(Math.random() * seen.length)];
+          const p = placed[Math.floor(Math.random() * placed.length)];
           currents.push({
             x: p.x - Math.sign(p.dx || 1) * fishW * (0.9 + Math.random() * 0.6),
             y: p.y + (Math.random() - 0.5) * fishW * 0.5,
@@ -333,7 +297,7 @@ export function FooterSchool({ logoSrc }) {
             const age = (t - rp.born - delay) / 1.7;
             if (age <= 0 || age >= 1) return;
             const e = 1 - (1 - age) ** 3;
-            const rad = fishW * (0.25 + 2.4 * e) * (1 - j * 0.12);
+            const rad = fishW * (0.25 + 2.4 * e) * (1 - j * 0.12) * (rp.size ?? 1);
             fctx.save();
             fctx.globalAlpha = 0.55 * (1 - age) ** 1.4;
             fctx.strokeStyle = INK;
@@ -357,7 +321,6 @@ export function FooterSchool({ logoSrc }) {
           .forEach(({ f, x, y, z, dx, dy }) => {
             const ctx = z > 0 ? fctx : bctx;
             f.phase += dt * TAU * f.beat * (0.9 + 0.2 * Math.sin(t * 0.55));
-            if (f.mig && !f.mig.joined) return;
             // Depth: nearer fish are larger and clearer; at the sides they turn edge-on.
             const p = schoolPose(dx, dy, z);
             ctx.save();
@@ -377,8 +340,7 @@ export function FooterSchool({ logoSrc }) {
           bctx.globalCompositeOperation = "source-over";
         }
       }
-      // Off screen the pond rests, unless released fish are still on their way to it.
-      if (!visible && !inFlight()) running = false;
+      if (!visible) running = false;
       if (running) raf = requestAnimationFrame(frame);
     };
     let visible = false;
@@ -402,9 +364,15 @@ export function FooterSchool({ logoSrc }) {
       if (visible) start();
     }, { rootMargin: "120px" });
     io.observe(wrap.current);
-    const unsubscribe = subscribe(start);
+    // A koi from the jewellery box entering the water: a small splash, and the school welcomes it.
+    const unsplash = onSplash((x, y) => {
+      const r = wrap.current?.getBoundingClientRect();
+      if (!r) return;
+      ripples.push({ x: x - window.scrollX - r.left, y: y - window.scrollY - r.top, born: t, ph: Math.random() * TAU, size: 0.55 });
+      swirlEnd = t + 2.4;
+    });
     return () => {
-      unsubscribe();
+      unsplash();
       stop();
       ro.disconnect();
       io.disconnect();
