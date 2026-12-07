@@ -5,12 +5,13 @@ import { DiamondNotes } from "@/pages/home/DiamondNotes";
 import { VideoMorph } from "@/pages/home/VideoMorph";
 import { DiamondLight } from "@/pages/home/DiamondLight";
 
-function Shot({ it, ratio, priority = false }) {
+function Shot({ it, ratio, priority = false, still = false }) {
   if (it.video) return <VideoMorph it={it} />;
   const zoom = Number(it.zoom) || 1;
   return (
     <figure className={`group relative w-full overflow-hidden ${it.contain ? "bg-porcelain" : it.dark ? "bg-ink" : "bg-[#F4EBEB]"} ${ratio}`}>
-      <div className="absolute inset-0 transition-transform duration-[2200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]">
+      {/* On phones a tap is not a hover: `still` photos only enlarge under a real pointer. */}
+      <div className={`absolute inset-0 transition-transform duration-[2200ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${still ? "[@media(hover:hover)]:group-hover:scale-[1.03]" : "group-hover:scale-[1.03]"}`}>
         <img
           src={mediaUrl(it.src)}
           alt={it.alt}
@@ -60,7 +61,7 @@ function Pair({ items, start }) {
     <div className="shell grid gap-10 py-10 sm:grid-cols-2 sm:gap-5 lg:gap-8 lg:py-16" data-testid={`creation-pair-${start}`}>
       {items.map((it, k) => (
         <div key={k} className={k === 1 ? "sm:mt-24 lg:mt-40" : ""} data-testid={`creation-item-${start + k}`}>
-          <ClipReveal><Shot it={it} ratio="aspect-[4/5]" /></ClipReveal>
+          <ClipReveal><Shot it={it} ratio="aspect-[4/5]" still /></ClipReveal>
           <div className="mt-5">
             <p className="font-display text-xl italic text-ink">{it.title}</p>
           </div>

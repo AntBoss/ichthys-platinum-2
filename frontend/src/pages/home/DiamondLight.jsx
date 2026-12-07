@@ -145,6 +145,18 @@ export function DiamondLight({ light, focus, zoom = 1 }) {
     let nextGlint = 0;
     let raf = 0;
     let visible = false;
+    // Brilliance: while the photo is hovered, or for a few seconds after a tap, far more fire plays.
+    let level = 0;
+    let hovered = false;
+    let tapUntil = 0;
+    let lastMs = 0;
+    const fig = wrap.current.closest("figure");
+    const onEnter = (e) => { if (e.pointerType === "mouse") hovered = true; };
+    const onLeave = (e) => { if (e.pointerType === "mouse") hovered = false; };
+    const onDown = (e) => { if (e.pointerType !== "mouse") tapUntil = performance.now() / 1000 + 3; };
+    fig.addEventListener("pointerenter", onEnter);
+    fig.addEventListener("pointerleave", onLeave);
+    fig.addEventListener("pointerdown", onDown);
 
     const fit = () => {
       const W = wrap.current.clientWidth;
@@ -161,7 +173,7 @@ export function DiamondLight({ light, focus, zoom = 1 }) {
       facets = light.stones.map((s) => marquiseFacets(s).map((p) => p.map(([x, y]) => [x * scale, y * scale])));
     };
 
-    const spawnFire = (now, near, strong) => {
+    const spawnFire = (now, near, strong, lift = 0) => {
       const st = Math.floor(Math.random() * facets.length);
       const list = near ? facets.flat() : facets[st];
       let i = Math.floor(Math.random() * list.length);
@@ -182,19 +194,23 @@ export function DiamondLight({ light, focus, zoom = 1 }) {
         const cy = (p[0][1] + p[1][1] + p[2][1]) / 3;
         return p.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
       };
-      const polys = [shrink(list[i], 0.45 + Math.random() * 0.25)];
-      if (Math.random() < 0.12) polys.push(shrink(list[(i + 4) % list.length], 0.4 + Math.random() * 0.2));
+      const polys = [shrink(list[i], 0.45 + lift * 0.25 + Math.random() * 0.25)];
+      if (Math.random() < 0.12 + lift * 0.3) polys.push(shrink(list[(i + 4) % list.length], 0.4 + lift * 0.2 + Math.random() * 0.2));
       const xs = polys.flat().map((p) => p[0]);
       const ys = polys.flat().map((p) => p[1]);
       const th = Math.random() * Math.PI;
       const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
       const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
       const r = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2 + 1;
-      fires.push({ polys, axis: [cx - Math.cos(th) * r, cy - Math.sin(th) * r, cx + Math.cos(th) * r, cy + Math.sin(th) * r], hue: 250 + Math.random() * 120, drift: (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 80), peak: strong ? 0.42 + Math.random() * 0.12 : 0.22 + Math.random() * 0.16, life: 0.3 + Math.random() * 0.5, born: now });
+      fires.push({ polys, axis: [cx - Math.cos(th) * r, cy - Math.sin(th) * r, cx + Math.cos(th) * r, cy + Math.sin(th) * r], hue: 250 + Math.random() * 120, drift: (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 80), peak: (strong ? 0.42 + Math.random() * 0.12 : 0.22 + Math.random() * 0.16) * (1 + lift * 0.55), life: 0.3 + Math.random() * 0.5, born: now });
     };
 
     const tick = (ms) => {
       const now = ms / 1000;
+      const dt = Math.min(0.1, lastMs ? (ms - lastMs) / 1000 : 0);
+      lastMs = ms;
+      const want = hovered || now < tapUntil ? 1 : 0;
+      level += (want - level) * Math.min(1, dt * (want ? 4 : 1.5));
       const w = el.clientWidth;
       const h = el.clientHeight;
       const unit = Math.max(scale, 0.85); // keep glints legible however small the photo is shown
@@ -209,9 +225,9 @@ export function DiamondLight({ light, focus, zoom = 1 }) {
         glints.push({ x, y, ox: PAD, oy: PAD, r, peak, len: bright ? unit * (5 + Math.random() * 6) : Math.random() < 0.6 ? unit * (2.2 + Math.random() * 2.4) : 0, rot: (Math.random() - 0.5) * 0.5, life: 0.35 + Math.random() * 0.55, born: now });
         if (bright && Math.random() < 0.5) spawnFire(now + 0.06, [x, y], true);
       }
-      if (now > nextFire && fires.length < 4) {
-        nextFire = now + (Math.random() < 0.15 ? 0.6 + Math.random() * 0.8 : 0.1 + Math.random() * 0.35);
-        spawnFire(now, null, Math.random() < 0.12);
+      if (now > nextFire && fires.length < 4 + Math.round(level * 10)) {
+        nextFire = now + (Math.random() < 0.15 * (1 - level) ? 0.6 + Math.random() * 0.8 : (0.1 + Math.random() * 0.35) / (1 + level * 5));
+        spawnFire(now, null, Math.random() < 0.12 + level * 0.25, level);
       }
       if (now > nextTwinkle && twinkles.length < 4) {
         nextTwinkle = now + (Math.random() < 0.15 ? 0.8 + Math.random() * 1.2 : 0.08 + Math.random() * 0.36);
@@ -239,6 +255,9 @@ export function DiamondLight({ light, focus, zoom = 1 }) {
     });
     io.observe(wrap.current);
     return () => {
+      fig.removeEventListener("pointerenter", onEnter);
+      fig.removeEventListener("pointerleave", onLeave);
+      fig.removeEventListener("pointerdown", onDown);
       ro.disconnect();
       io.disconnect();
       cancelAnimationFrame(raf);
