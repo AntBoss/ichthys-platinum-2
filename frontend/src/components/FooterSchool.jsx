@@ -31,31 +31,6 @@ export function drawFish(ctx, img, w, phase) {
   }
 }
 
-/* A delicate current: a short wave that draws itself in, flows, then dissolves. */
-export function drawCurrent(ctx, c, t) {
-  const age = (t - c.born) / c.life;
-  if (age <= 0 || age >= 1) return;
-  const env = age < 0.3 ? age / 0.3 : age > 0.65 ? (1 - age) / 0.35 : 1;
-  const len = c.len * Math.min(1, age / 0.35);
-  ctx.save();
-  ctx.translate(c.x + c.drift * age, c.y);
-  ctx.rotate(c.angle);
-  ctx.globalAlpha = c.alpha * env;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = c.lw ?? 0.8;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  for (let i = 0; i <= 24; i += 1) {
-    const u = i / 24;
-    const px = -c.len / 2 + u * len;
-    const py = Math.sin(u * c.k * TAU + c.ph + t * c.flow) * c.amp * (0.6 + 0.4 * Math.sin(t * 0.7 + c.ph));
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.stroke();
-  ctx.restore();
-}
-
 function makeSchool(n) {
   const r = Math.random;
   return Array.from({ length: n }, (_, i) => ({
@@ -113,7 +88,6 @@ export function FooterSchool({ logoSrc }) {
     const school = makeSchool(7 + Math.floor(Math.random() * 3));
     let swirl = 0;
     let swirlEnd = 0;
-    const currents = [];
     const ripples = [];
     const koiBubbles = [];
     let raf = 0;
@@ -121,7 +95,6 @@ export function FooterSchool({ logoSrc }) {
     let last = performance.now();
     let t = 0;
     let orbit = Math.random() * TAU;
-    let nextCurrent = 1;
     let dims = null;
 
     const measure = () => {
@@ -255,29 +228,6 @@ export function FooterSchool({ logoSrc }) {
           const lift = Math.max(startled ? 1 : k, f.front);
           return { f, x: x + f.ox, y: y + f.oy, z: z + lift * (1 - z) * (0.9 + 0.1 * f.front), dx: f.hx / hm, dy: f.hy / hm };
         });
-
-        // Occasionally a current forms in a fish's wake, then lives on its own.
-        if (t > nextCurrent && currents.length < 5) {
-          const p = placed[Math.floor(Math.random() * placed.length)];
-          currents.push({
-            x: p.x - Math.sign(p.dx || 1) * fishW * (0.9 + Math.random() * 0.6),
-            y: p.y + (Math.random() - 0.5) * fishW * 0.5,
-            angle: Math.max(-0.2, Math.min(0.2, Math.atan2(p.dy, Math.abs(p.dx) + 0.6) * Math.sign(p.dx || 1) * 0.5)),
-            front: p.z > 0,
-            born: t,
-            life: 2.6 + Math.random() * 1.6,
-            len: fishW * (1.1 + Math.random() * 1.2),
-            amp: 2.6 + Math.random() * 2.2,
-            k: 1 + Math.random() * 0.8,
-            ph: Math.random() * TAU,
-            flow: 0.8 + Math.random() * 0.8,
-            drift: (Math.random() - 0.5) * 14,
-            alpha: 0.4 + Math.random() * 0.2,
-          });
-          nextCurrent = t + 0.7 + Math.random() * 0.9;
-        }
-        for (let i = currents.length - 1; i >= 0; i -= 1) if (t - currents[i].born > currents[i].life) currents.splice(i, 1);
-        currents.forEach((c) => drawCurrent(c.front ? fctx : bctx, c, t));
 
         // Feeding ripples: delicate rings of wavy water lines expanding from each click.
         while (clicks.current.length) {
