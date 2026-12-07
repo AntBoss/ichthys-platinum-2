@@ -9,7 +9,7 @@ function Shot({ it, ratio, priority = false, still = false }) {
   if (it.video) return <VideoMorph it={it} />;
   const zoom = Number(it.zoom) || 1;
   return (
-    <figure className={`group relative w-full overflow-hidden ${it.contain ? "bg-porcelain" : it.dark ? "bg-ink" : "bg-[#F4EBEB]"} ${ratio}`}>
+    <figure className={`group relative w-full overflow-hidden ${it.contain ? "bg-porcelain" : it.dark ? "bg-ink" : "bg-[#F4EBEB]"} ${ratio}`} style={still ? { touchAction: "pan-x pan-y", WebkitTouchCallout: "none", userSelect: "none" } : undefined}>
       {/* `still` photos never change on hover, click or tap. */}
       <div className={`absolute inset-0 transition-transform duration-[2200ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${still ? "" : "group-hover:scale-[1.03]"}`}>
         <img
@@ -17,7 +17,8 @@ function Shot({ it, ratio, priority = false, still = false }) {
           alt={it.alt}
           loading={priority ? "eager" : "lazy"}
           decoding="async"
-          className={`h-full w-full ${it.contain ? "object-contain mix-blend-multiply" : "object-cover"}`}
+          className={`h-full w-full ${it.contain ? "object-contain mix-blend-multiply" : "object-cover"} ${still ? "pointer-events-none" : ""}`}
+          draggable={still ? false : undefined}
           style={{ objectPosition: it.focus || "50% 50%", transform: `scale(${zoom})`, transformOrigin: it.focus || "50% 50%" }}
         />
         {it.light && <DiamondLight light={it.light} focus={it.focus} zoom={zoom} />}
