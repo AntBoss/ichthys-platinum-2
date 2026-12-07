@@ -77,6 +77,8 @@ React (CRA/craco) + Tailwind + framer-motion + Lenis + react-helmet-async; FastA
 - 2026-12-06 (q): Fire made understated. Each flash is now a sliver of one facet, shrunk to 45–70% of the facet toward its own centre; it reaches a neighbouring facet only 12% of the time. Saturation dropped from 88% to 58%, lightness rose to 68–74%, the hue spread narrowed to 30°, peak alpha is 0.22–0.38 (strong 0.42–0.54), and life is 0.3–0.8s. The white glints and twinkles are unchanged.
 - 2026-12-07: Removed the drifting water-current lines from the footer ZAIR logo school (FooterSchool.jsx: drawCurrent and the currents spawner deleted). The click/tap feeding ripples and everything else are unchanged.
 - 2026-12-07: Hover Brilliance. DiamondLight listens on its figure: a mouse hover, or for 3s after a touch tap, eases a boost level in (fast) and out (slow). At full boost fire spawns about 6x faster, up to 14 flashes play at once, strong flashes are more likely, facet slivers are larger with more spill into neighbours, and peak alpha is about 1.55x. Fire coverage measured about 8x on hover. The paired "On the wrist" and "At rest in a box" photos (Pair → Shot still) now enlarge only under a real pointer ([@media(hover:hover)]:group-hover:scale), so taps on phones no longer zoom them.
+- 2026-12-07 (b): The full brilliance is now constant (level fixed at 1) and the hover/tap listeners are removed. The "On the wrist" and "At rest in a box" photos (Shot still) no longer scale on hover on any device.
+
 
 
 

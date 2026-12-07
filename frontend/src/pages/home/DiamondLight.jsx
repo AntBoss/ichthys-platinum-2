@@ -145,18 +145,8 @@ export function DiamondLight({ light, focus, zoom = 1 }) {
     let nextGlint = 0;
     let raf = 0;
     let visible = false;
-    // Brilliance: while the photo is hovered, or for a few seconds after a tap, far more fire plays.
-    let level = 0;
-    let hovered = false;
-    let tapUntil = 0;
-    let lastMs = 0;
-    const fig = wrap.current.closest("figure");
-    const onEnter = (e) => { if (e.pointerType === "mouse") hovered = true; };
-    const onLeave = (e) => { if (e.pointerType === "mouse") hovered = false; };
-    const onDown = (e) => { if (e.pointerType !== "mouse") tapUntil = performance.now() / 1000 + 3; };
-    fig.addEventListener("pointerenter", onEnter);
-    fig.addEventListener("pointerleave", onLeave);
-    fig.addEventListener("pointerdown", onDown);
+    // Full brilliance at all times, whatever the visitor does.
+    const level = 1;
 
     const fit = () => {
       const W = wrap.current.clientWidth;
@@ -207,10 +197,6 @@ export function DiamondLight({ light, focus, zoom = 1 }) {
 
     const tick = (ms) => {
       const now = ms / 1000;
-      const dt = Math.min(0.1, lastMs ? (ms - lastMs) / 1000 : 0);
-      lastMs = ms;
-      const want = hovered || now < tapUntil ? 1 : 0;
-      level += (want - level) * Math.min(1, dt * (want ? 4 : 1.5));
       const w = el.clientWidth;
       const h = el.clientHeight;
       const unit = Math.max(scale, 0.85); // keep glints legible however small the photo is shown
@@ -255,9 +241,6 @@ export function DiamondLight({ light, focus, zoom = 1 }) {
     });
     io.observe(wrap.current);
     return () => {
-      fig.removeEventListener("pointerenter", onEnter);
-      fig.removeEventListener("pointerleave", onLeave);
-      fig.removeEventListener("pointerdown", onDown);
       ro.disconnect();
       io.disconnect();
       cancelAnimationFrame(raf);

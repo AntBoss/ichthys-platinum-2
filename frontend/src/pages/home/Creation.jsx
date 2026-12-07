@@ -10,8 +10,8 @@ function Shot({ it, ratio, priority = false, still = false }) {
   const zoom = Number(it.zoom) || 1;
   return (
     <figure className={`group relative w-full overflow-hidden ${it.contain ? "bg-porcelain" : it.dark ? "bg-ink" : "bg-[#F4EBEB]"} ${ratio}`}>
-      {/* On phones a tap is not a hover: `still` photos only enlarge under a real pointer. */}
-      <div className={`absolute inset-0 transition-transform duration-[2200ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${still ? "[@media(hover:hover)]:group-hover:scale-[1.03]" : "group-hover:scale-[1.03]"}`}>
+      {/* `still` photos never change on hover, click or tap. */}
+      <div className={`absolute inset-0 transition-transform duration-[2200ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${still ? "" : "group-hover:scale-[1.03]"}`}>
         <img
           src={mediaUrl(it.src)}
           alt={it.alt}
