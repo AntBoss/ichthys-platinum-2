@@ -23,7 +23,8 @@ export function MaskLine({ children, delay = 0, className = "", inView = false }
   const trigger = inView ? { whileInView: "show", viewport: { once: true, amount: 0.1 } } : { animate: "show" };
   return (
     <motion.span className={`block ${className}`} initial={reduce ? false : "hidden"} {...trigger}>
-      <span className="block overflow-hidden pb-[0.08em]">
+      {/* Extra room below for descenders (the "y" of Ichthys), offset by an equal negative margin so no box moves. */}
+      <span className="-mb-[0.14em] block overflow-hidden pb-[0.22em]">
         <motion.span
           className="block will-change-transform"
           variants={{ hidden: { y: "108%" }, show: { y: "0%" } }}

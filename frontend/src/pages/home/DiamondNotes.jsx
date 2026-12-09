@@ -46,15 +46,13 @@ function ColourArt() {
   );
 }
 
-// A loupe over a marquise: pure inside (Flawless), with two faint pin-points for VVS2.
+// A loupe over a marquise: pure inside, as a flawless stone.
 function ClarityArt() {
   return (
     <svg viewBox="0 0 100 60" className="h-14 w-24" aria-hidden="true">
       <Marquise cx={44} cy={28} w={52} h={22} />
       <circle cx="44" cy="28" r="22" {...line} />
       <path d="M60,44 L74,56" {...line} strokeWidth="2.2" />
-      <circle cx="84" cy="22" r="1" fill={INK} opacity="0.55" />
-      <circle cx="90" cy="27" r="0.7" fill={INK} opacity="0.45" />
     </svg>
   );
 }

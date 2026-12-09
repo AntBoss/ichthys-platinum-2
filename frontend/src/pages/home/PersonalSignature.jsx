@@ -33,11 +33,12 @@ function Clasp() {
     animate(p, next ? 1 : 0, reduce ? { duration: 0 } : { duration: 1.6, ease: [0.65, 0, 0.35, 1] });
   };
   return (
-    <button type="button" onClick={turn} aria-label={flipped ? "Turn the clasp to show the C" : "Turn the clasp to show the T"} className="relative block aspect-[4/3] w-full cursor-pointer overflow-hidden bg-porcelain focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-bordeaux" data-testid="clasp-flip-toggle">
+    <button type="button" onClick={turn} aria-label={flipped ? "Turn the clasp to show the C" : "Turn the clasp to show the T"} className="relative isolate block aspect-[4/3] w-full cursor-pointer overflow-hidden bg-porcelain [transform:translateZ(0)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-bordeaux" data-testid="clasp-flip-toggle">
       <motion.img src={FRONT} alt="The platinum lobster clasp, engraved with the initial C" loading="lazy" decoding="async" className={face} style={{ scale: frontScale, filter: frontBlur }} data-testid="clasp-front" />
       <motion.img src={BACK} alt="The reverse of the platinum lobster clasp, engraved with the initial T" loading="lazy" decoding="async" className={face} style={{ opacity: backOpacity, scale: backScale }} data-testid="clasp-back" />
       {turns > 0 && !reduce && <InitialGlint key={turns} />}
-      <TapHint key={flipped ? "back" : "front"} label={`${verb} to turn`} testId="clasp-flip-hint" />
+      {/* Kept mounted (no key) so the hint never blinks out while the clasp turns. */}
+      <TapHint label={`${verb} to turn`} testId="clasp-flip-hint" />
     </button>
   );
 }
@@ -51,7 +52,8 @@ export function PersonalSignature() {
         </Reveal>
         <div className="mx-auto mt-16 max-w-xl text-center">
           <Reveal><p className="eyebrow mb-8">The Clasp</p></Reveal>
-          <h2 className="font-display text-[clamp(2.2rem,4.6vw,4rem)] font-light leading-tight" data-testid="signature-heading">
+          {/* Its own stable layer, so the clasp's blur and scale never make mobile browsers repaint it away. */}
+          <h2 className="font-display text-[clamp(2.2rem,4.6vw,4rem)] font-light leading-tight [backface-visibility:hidden] [transform:translateZ(0)]" data-testid="signature-heading">
             <MaskLine inView>A Personal <span className="italic text-bordeaux">Signature</span></MaskLine>
           </h2>
           <Reveal delay={0.15}>
