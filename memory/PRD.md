@@ -79,6 +79,13 @@ React (CRA/craco) + Tailwind + framer-motion + Lenis + react-helmet-async; FastA
 - 2026-12-07: Hover Brilliance. DiamondLight listens on its figure: a mouse hover, or for 3s after a touch tap, eases a boost level in (fast) and out (slow). At full boost fire spawns about 6x faster, up to 14 flashes play at once, strong flashes are more likely, facet slivers are larger with more spill into neighbours, and peak alpha is about 1.55x. Fire coverage measured about 8x on hover. The paired "On the wrist" and "At rest in a box" photos (Pair → Shot still) now enlarge only under a real pointer ([@media(hover:hover)]:group-hover:scale), so taps on phones no longer zoom them.
 - 2026-12-07 (b): The full brilliance is now constant (level fixed at 1) and the hover/tap listeners are removed. The "On the wrist" and "At rest in a box" photos (Shot still) no longer scale on hover on any device.
 - 2026-12-07 (c): The wrist and box photos (Shot still) can no longer be zoomed by a phone tap. The figure has touch-action pan-x pan-y (no double-tap or pinch zoom), no iOS long-press image callout and no selection; the img is pointer-events-none and not draggable. Verified in a touch/mobile context: after a double tap, the transform is none and visualViewport.scale is 1.
+- 2026-12-09: Visual edits:
+  - Updated the pavé materials text (also in the static index.html fallback) to "Thirty-two natural diamonds of VS clarity and G+ color … totaling 0.22 carats."
+  - Fixed the clipped "y" descender: the MaskLine inner span is now pb-[0.22em] with -mb-[0.14em], so the net box size is unchanged.
+  - Personal Signature on mobile: the clasp TapHint is no longer re-keyed on flip, and the clasp button is isolated on its own layer (translateZ). The heading has its own layer, so neither blinks during the turn.
+  - Removed the two pin-point dots from the DiamondNotes clarity icon.
+  - Cache-busted the wrist photo and mask URLs (?v=3).
+
 
 
 

@@ -10,7 +10,7 @@ export const ASSETS = {
   bracelet: "https://customer-assets-eiarnc6j.emergentagent.net/job_ichthys-platinum--39qb730y/artifacts/ef3cecaab208a52a_image.png",
   pave: "https://customer-assets-eiarnc6j.emergentagent.net/job_ichthys-platinum--39qb730y/artifacts/0f60644e86ac7592_Gemini_Generated_Image_mncottmncottmnco.webp",
   slate: "https://customer-assets-eiarnc6j.emergentagent.net/job_ichthys-platinum--39qb730y/artifacts/9d07a1110f1af0aa_Gemini_Generated_Image_5ikfm95ikfm95ikf.webp",
-  wrist: "/ornaments/wrist-photo.webp",
+  wrist: "/ornaments/wrist-photo.webp?v=3",
   box: "https://static.prod-images.emergentagent.com/jobs/e426bfc4-378c-4ddf-b03f-f4ed5508cbf6/images/4c034fc21436f15ef2e949920df762f60b87ebc98f46b26c107f089933c3bf82.jpeg",
 };
 
