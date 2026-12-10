@@ -25,8 +25,6 @@ function Clasp() {
   const [verb] = useState(() => (typeof window !== "undefined" && window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ? "Click" : "Tap"));
   const p = useMotionValue(0);
   const backOpacity = useTransform(p, [0, 1], [0, 1]);
-  const backScale = useTransform(p, [0, 1], [1.05, 1]);
-  const frontScale = useTransform(p, [0, 1], [1, 1.03]);
   const frontBlur = useTransform(p, (v) => `blur(${(v * 3).toFixed(2)}px)`);
   const turn = () => {
     const next = !flipped;
@@ -36,8 +34,8 @@ function Clasp() {
   };
   return (
     <button type="button" onClick={turn} aria-label={flipped ? "Turn the clasp to show the C" : "Turn the clasp to show the T"} className="relative isolate block aspect-[4/3] w-full cursor-pointer overflow-hidden bg-porcelain [transform:translateZ(0)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-bordeaux" style={{ touchAction: "manipulation" }} data-testid="clasp-flip-toggle">
-      <motion.img src={FRONT} alt="The platinum lobster clasp, engraved with the initial C" decoding="async" className={face} style={{ scale: frontScale, filter: frontBlur }} draggable={false} data-testid="clasp-front" />
-      <motion.img src={BACK} alt="The reverse of the platinum lobster clasp, engraved with the initial T" decoding="async" className={face} style={{ opacity: backOpacity, scale: backScale }} draggable={false} data-testid="clasp-back" />
+      <motion.img src={FRONT} alt="The platinum lobster clasp, engraved with the initial C" decoding="async" className={face} style={{ filter: frontBlur }} draggable={false} data-testid="clasp-front" />
+      <motion.img src={BACK} alt="The reverse of the platinum lobster clasp, engraved with the initial T" decoding="async" className={face} style={{ opacity: backOpacity }} draggable={false} data-testid="clasp-back" />
       {turns > 0 && !reduce && <InitialGlint key={turns} />}
       <TapHint key={turns} label={`${verb} to turn`} testId="clasp-flip-hint" />
     </button>
