@@ -35,7 +35,8 @@ function pond() {
   if (!img) return null;
   const r = img.getBoundingClientRect();
   if (!r.width) return null;
-  return { x: r.left + window.scrollX + r.width / 2, y: r.top + window.scrollY + r.height / 2, R: r.width / 2, ry: Math.max(r.height * 0.9, r.width * 0.2), vis: r.bottom > -200 && r.top < window.innerHeight + 200 };
+  const line = img.closest("footer")?.getBoundingClientRect().top ?? r.top;
+  return { x: r.left + window.scrollX + r.width / 2, y: r.top + window.scrollY + r.height / 2, top: line + window.scrollY, R: r.width / 2, ry: Math.max(r.height * 0.9, r.width * 0.2), vis: r.bottom > -200 && r.top < window.innerHeight + 200 };
 }
 
 /* ---------- the spine: the body follows the path its head has swum ---------- */
@@ -333,7 +334,8 @@ function step(k, dt, P, bubbles, t) {
   } else if (k.stage === "migrate") {
     if (!P) return;
     const tx = P.x + k.home.x * P.R;
-    const ty = P.y + k.home.y * P.ry;
+    // Splash spots never sit above the footer's burgundy line.
+    const ty = Math.max(P.top + Math.max(40, k.L * 1.4), P.y + k.home.y * P.ry);
     const d = steer(k, tx, ty, dt, clamp(Math.hypot(tx - k.x, ty - k.y) / 700));
     want = k.vmax * clamp(d / 520, 0.28, 1);
     // Nearing the pond, the koi gently shrinks towards a size just above the school's fish.

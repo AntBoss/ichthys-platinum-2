@@ -121,7 +121,7 @@ React (CRA/craco) + Tailwind + framer-motion + Lenis + react-helmet-async; FastA
 ## 2026-12-10 updates
 - T clasp normalized to C proportions (clasp-t-fit.webp); C/T dissolve no longer scales either image.
 - Craft section clips falling leaves at its boundary (mobile).
-- Footer school fish and box koi (incl. tails) contained in the ZAIR logo area with soft edge turning.
+- Footer school fish and box koi (incl. tails) contained in the ZAIR logo area with soft edge turning; upper limit is exactly the footer's burgundy line (canvas clipped + koi splash targets kept below it).
 - Box koi dive in at randomized heights across the logo; arrival radius covers turning circle so none loop.
 
 

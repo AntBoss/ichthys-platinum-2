@@ -110,7 +110,10 @@ export function FooterSchool({ logoSrc }) {
       });
       const lr = lg.getBoundingClientRect();
       const wr = el.getBoundingClientRect();
-      dims = { W, H, dpr, lx: lr.left - wr.left, ly: lr.top - wr.top, lw: lr.width, lh: lr.height };
+      // The pond's upper edge is the footer's burgundy line, which sits above this wrapper's top.
+      const line = el.closest("footer")?.getBoundingClientRect().top ?? wr.top;
+      const top = Math.max(0, line - wr.top + 1);
+      dims = { W, H, dpr, top, lx: lr.left - wr.left, ly: lr.top - wr.top, lw: lr.width, lh: lr.height };
     };
 
     const frame = (now) => {
@@ -118,7 +121,7 @@ export function FooterSchool({ logoSrc }) {
       last = now;
       t += dt;
       if (dims && fish.naturalWidth) {
-        const { W, H, dpr, lx, ly, lw, lh } = dims;
+        const { W, H, dpr, top, lx, ly, lw, lh } = dims;
         const cx = lx + lw / 2;
         const cy = ly + lh / 2;
         const R = lw * 0.5;
@@ -137,6 +140,11 @@ export function FooterSchool({ logoSrc }) {
           c.clearRect(0, 0, W, H);
           c.globalAlpha = 1;
           c.globalCompositeOperation = "source-over";
+          // Nothing is ever drawn above the burgundy line.
+          c.save();
+          c.beginPath();
+          c.rect(0, top, W, H - top);
+          c.clip();
         });
 
         const placed = school.map((f) => {
@@ -224,12 +232,12 @@ export function FooterSchool({ logoSrc }) {
             const px = x + f.ox;
             const py = y + f.oy;
             const ex = px < mx ? mx - px : px > W - mx ? W - mx - px : 0;
-            const ey = py < my ? my - py : py > H - my ? H - my - py : 0;
+            const ey = py < top + my ? top + my - py : py > H - my ? H - my - py : 0;
             const e = Math.min(1, dt * 8);
             if (ex) { f.ox += ex * e; if (Math.sign(f.vx) !== Math.sign(ex)) f.vx *= 1 - e; }
             if (ey) { f.oy += ey * e; if (Math.sign(f.vy) !== Math.sign(ey)) f.vy *= 1 - e; }
             f.ox = clamp(x + f.ox, half * 1.05, W - half * 1.05) - x;
-            f.oy = clamp(y + f.oy, half * 0.7, H - half * 0.7) - y;
+            f.oy = clamp(y + f.oy, top + half * 0.7, H - half * 0.7) - y;
           }
           // Heading follows the fish's real motion, smoothed so turns are graceful.
           const hx = dx * R * 0.2 + f.vx;
@@ -334,7 +342,7 @@ export function FooterSchool({ logoSrc }) {
           // The butterfly tail trails up to ~1.9 body lengths, so the soft edge sits well inside.
           const mxK = k.L * 2;
           const myK = k.L * 1.3;
-          const edge = px < mxK || px > W - mxK || py < myK || py > H - myK;
+          const edge = px < mxK || px > W - mxK || py < top + myK || py > H - myK;
           if (edge) k.startleEnd = 0;
           const startled = k.startleEnd > t;
           if (cur) {
@@ -361,14 +369,14 @@ export function FooterSchool({ logoSrc }) {
           }
           if (edge) {
             // Turn gracefully back towards the middle of the pond instead of crossing the frame.
-            const back = Math.atan2(H / 2 - py, W / 2 - px);
+            const back = Math.atan2((top + H) / 2 - py, W / 2 - px);
             const diff = Math.atan2(Math.sin(back - k.heading), Math.cos(back - k.heading));
             k.heading += clamp(diff * Math.min(1, dt * 3), -3 * dt, 3 * dt);
             want = Math.min(want, fishW * 2);
           }
           swim(k, want, dt, koiBubbles, t, false);
           k.x = clamp(cx + k.x, k.L * 0.9, W - k.L * 0.9) - cx;
-          k.y = clamp(cy + k.y, k.L * 0.5, H - k.L * 0.5) - cy;
+          k.y = clamp(cy + k.y, top + k.L * 0.5, H - k.L * 0.5) - cy;
           k.front = Math.max(0, k.front - dt / 3);
           const zf = z + k.front * (1 - z);
           const zz = zf + k.pull * (1 - zf);
@@ -385,6 +393,8 @@ export function FooterSchool({ logoSrc }) {
           bctx.drawImage(logo, lx, ly, lw, lh);
           bctx.globalCompositeOperation = "source-over";
         }
+        bctx.restore();
+        fctx.restore();
       }
       if (!visible) running = false;
       if (running) raf = requestAnimationFrame(frame);
