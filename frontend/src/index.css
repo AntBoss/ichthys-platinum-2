@@ -33,7 +33,9 @@
     --ring: 342 56% 25%;
     --radius: 0px;
   }
-  html { -webkit-text-size-adjust: 100%; }
+  /* Taps never zoom anywhere (no double-tap zoom, no long-press image preview); pinch zoom still works. */
+  html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+  img { -webkit-touch-callout: none; }
   html.lenis, html.lenis body { height: auto; }
   .lenis.lenis-smooth { scroll-behavior: auto !important; }
   body {

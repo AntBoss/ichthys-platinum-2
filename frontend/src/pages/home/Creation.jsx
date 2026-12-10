@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { mediaUrl } from "@/lib/site";
 import { ClipReveal, MaskLine, Reveal } from "@/components/Motion";
 import { Ornament } from "@/components/Ornament";
@@ -6,13 +7,14 @@ import { VideoMorph } from "@/pages/home/VideoMorph";
 import { DiamondLight } from "@/pages/home/DiamondLight";
 
 function Shot({ it, ratio, priority = false }) {
+  const [hover, setHover] = useState(false);
   if (it.video) return <VideoMorph it={it} />;
   const zoom = Number(it.zoom) || 1;
   return (
     // Taps never zoom (no double-tap zoom, no long-press preview); two-finger pinch zoom still works.
-    <figure className={`group relative w-full overflow-hidden ${it.contain ? "bg-porcelain" : it.dark ? "bg-ink" : "bg-[#F4EBEB]"} ${ratio}`} style={{ touchAction: "manipulation", WebkitTouchCallout: "none" }}>
-      {/* The gentle hover zoom plays only for a real mouse on desktop. */}
-      <div className="absolute inset-0 transition-transform duration-[2200ms] ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]">
+    // The gentle hover zoom plays only for a real mouse, even on touchscreen computers.
+    <figure className={`group relative w-full overflow-hidden ${it.contain ? "bg-porcelain" : it.dark ? "bg-ink" : "bg-[#F4EBEB]"} ${ratio}`} style={{ touchAction: "manipulation", WebkitTouchCallout: "none" }} onPointerEnter={(e) => setHover(e.pointerType === "mouse")} onPointerLeave={() => setHover(false)} onPointerDown={(e) => e.pointerType !== "mouse" && setHover(false)}>
+      <div className={`absolute inset-0 transition-transform duration-[2200ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${hover ? "scale-[1.03]" : ""}`}>
         <img
           src={mediaUrl(it.src)}
           alt={it.alt}

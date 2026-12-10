@@ -8,8 +8,8 @@ const OPEN_ALT = "The Maison Zair presentation box open, the bracelet resting on
 const CLOSED_ALT = "The Maison Zair presentation box closed, burgundy velvet with the Ichthys symbol on its lid";
 
 // A soft ring that breathes outward to show the box can be tapped.
-export const TapHint = ({ label, testId = "box-opening-hint" }) => (
-  <motion.span className="pointer-events-none absolute inset-x-0 bottom-6 flex flex-col items-center gap-3" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }} data-testid={testId}>
+export const TapHint = ({ label, testId = "box-opening-hint", instant = false }) => (
+  <motion.span className="pointer-events-none absolute inset-x-0 bottom-6 flex flex-col items-center gap-3" initial={instant ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.9 }} data-testid={testId}>
     <span className="relative flex h-10 w-10 items-center justify-center">
       <span className="box-tap-ring absolute inset-0 rounded-full border border-ivory/80" />
       <span className="box-tap-ring absolute inset-0 rounded-full border border-ivory/80 [animation-delay:1.2s]" />

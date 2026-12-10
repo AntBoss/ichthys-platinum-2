@@ -42,7 +42,7 @@ function Clasp() {
       </div>
       {turns > 0 && !reduce && <InitialGlint key={turns} />}
       {/* Kept mounted (no key) so the hint never blinks out while the clasp turns. */}
-      <TapHint label={`${verb} to turn`} testId="clasp-flip-hint" />
+      <TapHint label={`${verb} to turn`} testId="clasp-flip-hint" instant />
     </button>
   );
 }

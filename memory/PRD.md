@@ -80,6 +80,15 @@ React (CRA/craco) + Tailwind + framer-motion + Lenis + react-helmet-async; FastA
 - 2026-12-07 (b): The full brilliance is now constant (level fixed at 1) and the hover/tap listeners are removed. The "On the wrist" and "At rest in a box" photos (Shot still) no longer scale on hover on any device.
 - 2026-12-07 (c): The wrist and box photos (Shot still) can no longer be zoomed by a phone tap. The figure has touch-action pan-x pan-y (no double-tap or pinch zoom), no iOS long-press image callout and no selection; the img is pointer-events-none and not draggable. Verified in a touch/mobile context: after a double tap, the transform is none and visualViewport.scale is 1.
 - 2026-12-09: Visual edits:
+- 2026-12-10: Zoom, title, clasp, pond and placeholder changes:
+  - Hover zoom on Creation photos now triggers only for pointerType mouse, so it never fires on phones or touchscreen laptops.
+  - Taps never zoom: html has touch-action manipulation and img has no touch callout, while pinch zoom stays available.
+  - MaskLine hidden state is now y 140% plus opacity 0, so titles are fully invisible before they enter.
+  - Clasp: new C/T photos cut out with rembg (clasp-c/t.webp) over an AI clean fur plate (clasp-plate.webp, faint resting shadow). The turn is a real rotateY 0→180° in perspective with backface-hidden faces, C first. The hint is instant, with no fade-in.
+  - Pond: the new photo has its background removed (pond-disc-v2.webp, eroded and feathered edge) and keeps the CSS soft shadow.
+  - Removed the production-footage placeholder Frame and its gap from the Craft section.
+- Open from review: a published CMS Creation array would override the defaults, and the craft media fields remain editable in the admin Editor but are no longer shown.
+
   - Updated the pavé materials text (also in the static index.html fallback) to "Thirty-two natural diamonds of VS clarity and G+ color … totaling 0.22 carats."
   - Fixed the clipped "y" descender: the MaskLine inner span is now pb-[0.22em] with -mb-[0.14em], so the net box size is unchanged.
   - Personal Signature on mobile: the clasp TapHint is no longer re-keyed on flip, and the clasp button is isolated on its own layer (translateZ). The heading has its own layer, so neither blinks during the turn.
