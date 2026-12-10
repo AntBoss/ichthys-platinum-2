@@ -88,6 +88,8 @@ React (CRA/craco) + Tailwind + framer-motion + Lenis + react-helmet-async; FastA
   - Pond: the new photo has its background removed (pond-disc-v2.webp, eroded and feathered edge) and keeps the CSS soft shadow.
   - Removed the production-footage placeholder Frame and its gap from the Craft section.
 - Open from review: a published CMS Creation array would override the defaults, and the craft media fields remain editable in the admin Editor but are no longer shown.
+- 2026-12-10 (b): MaskLine restored to its original slide-only entrance (no opacity fade). The hidden offset is now y 160%, so no ascender or descender can show before a line rises. The clasp rotation experiment (3D faces, profile, cut-outs and plate) is removed. The new C/T photos (public artifact URLs) now switch with the jewellery box's dissolve: the front scales to 1.03 and blurs to 3px while the back fades in from 1.05 scale over 1.6s. The "Tap/Click to turn" hint remounts on each turn, vanishing on tap and fading back in over 0.9s exactly like the box hint. TapHint's instant option was removed.
+
 
   - Updated the pavé materials text (also in the static index.html fallback) to "Thirty-two natural diamonds of VS clarity and G+ color … totaling 0.22 carats."
   - Fixed the clipped "y" descender: the MaskLine inner span is now pb-[0.22em] with -mb-[0.14em], so the net box size is unchanged.
