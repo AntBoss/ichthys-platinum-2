@@ -121,7 +121,7 @@ React (CRA/craco) + Tailwind + framer-motion + Lenis + react-helmet-async; FastA
 ## 2026-12-10 updates
 - T clasp normalized to C proportions (clasp-t-fit.webp); C/T dissolve no longer scales either image.
 - Craft section clips falling leaves at its boundary (mobile).
-- Footer school fish and box koi (incl. tails) contained in the ZAIR logo area with soft edge turning; upper limit is exactly the footer's burgundy line (canvas clipped + koi splash targets kept below it).
+- Footer fish swim freely again (no containment); above the footer's burgundy line they are masked (appear to pass behind the section above). A faint ripple spreads from the line when a fish returns below it. Koi splash targets stay below the line.
 - Box koi dive in at randomized heights across the logo; arrival radius covers turning circle so none loop.
 
 

@@ -140,12 +140,22 @@ export function FooterSchool({ logoSrc }) {
           c.clearRect(0, 0, W, H);
           c.globalAlpha = 1;
           c.globalCompositeOperation = "source-over";
-          // Nothing is ever drawn above the burgundy line.
+          // Fish swim freely, but above the burgundy line they pass behind the section above.
           c.save();
           c.beginPath();
           c.rect(0, top, W, H - top);
           c.clip();
         });
+
+        // A fish returning from behind the section above stirs a faint ripple along the line.
+        const lineRipple = (o, px, py) => {
+          const above = py < top;
+          if (o.above && !above && top > 0 && !(o.rippleAt > t - 1.2)) {
+            o.rippleAt = t;
+            ripples.push({ x: px, y: top, born: t, ph: Math.random() * TAU, size: 0.7, faint: 0.3 });
+          }
+          o.above = above;
+        };
 
         const placed = school.map((f) => {
           // Each fish drifts a little ahead or behind, wider or tighter, in its own rhythm.
@@ -222,23 +232,7 @@ export function FooterSchool({ logoSrc }) {
           }
           f.ox += f.vx * dt;
           f.oy += f.vy * dt;
-          // Stay inside the pond: near its edges a fish is eased back in and turns along the
-          // edge, and it can never cross it, so no fish is ever cut off by the frame.
-          {
-            // Margins measured from the fish's real drawn size at its largest depth.
-            const half = fishW * f.size * 1.04 * 0.5;
-            const mx = half * 1.5;
-            const my = half * 1.1;
-            const px = x + f.ox;
-            const py = y + f.oy;
-            const ex = px < mx ? mx - px : px > W - mx ? W - mx - px : 0;
-            const ey = py < top + my ? top + my - py : py > H - my ? H - my - py : 0;
-            const e = Math.min(1, dt * 8);
-            if (ex) { f.ox += ex * e; if (Math.sign(f.vx) !== Math.sign(ex)) f.vx *= 1 - e; }
-            if (ey) { f.oy += ey * e; if (Math.sign(f.vy) !== Math.sign(ey)) f.vy *= 1 - e; }
-            f.ox = clamp(x + f.ox, half * 1.05, W - half * 1.05) - x;
-            f.oy = clamp(y + f.oy, top + half * 0.7, H - half * 0.7) - y;
-          }
+          lineRipple(f, x + f.ox, y + f.oy);
           // Heading follows the fish's real motion, smoothed so turns are graceful.
           const hx = dx * R * 0.2 + f.vx;
           const hy = dy * R * 0.2 + f.vy;
@@ -284,7 +278,7 @@ export function FooterSchool({ logoSrc }) {
             const e = 1 - (1 - age) ** 3;
             const rad = fishW * (0.25 + 2.4 * e) * (1 - j * 0.12) * (rp.size ?? 1);
             fctx.save();
-            fctx.globalAlpha = 0.55 * (1 - age) ** 1.4;
+            fctx.globalAlpha = 0.55 * (rp.faint ?? 1) * (1 - age) ** 1.4;
             fctx.strokeStyle = INK;
             fctx.lineWidth = 0.8;
             fctx.beginPath();
@@ -339,11 +333,8 @@ export function FooterSchool({ logoSrc }) {
           // Never let a koi slip out of the pond: at its edges it gives up fleeing and turns back.
           const px = cx + k.x;
           const py = cy + k.y;
-          // The butterfly tail trails up to ~1.9 body lengths, so the soft edge sits well inside.
-          const mxK = k.L * 2;
-          const myK = k.L * 1.3;
-          const edge = px < mxK || px > W - mxK || py < top + myK || py > H - myK;
-          if (edge) k.startleEnd = 0;
+          if (px < k.L * 0.6 || px > W - k.L * 0.6 || py < k.L * 0.4 || py > H - k.L * 0.4) k.startleEnd = 0;
+          lineRipple(k, px, py);
           const startled = k.startleEnd > t;
           if (cur) {
             const a = t * 1.3 * k.dir + k.seed;
@@ -364,19 +355,10 @@ export function FooterSchool({ logoSrc }) {
             k.heading += Math.sin(t * 3 + k.seed) * 0.8 * dt;
           } else if (t < k.spinUntil && !cur) {
             k.heading += k.dir * 3.2 * dt;
-          } else if (!edge) {
+          } else {
             steer(k, tx, ty, dt, cur ? 0.15 : 0.5);
           }
-          if (edge) {
-            // Turn gracefully back towards the middle of the pond instead of crossing the frame.
-            const back = Math.atan2((top + H) / 2 - py, W / 2 - px);
-            const diff = Math.atan2(Math.sin(back - k.heading), Math.cos(back - k.heading));
-            k.heading += clamp(diff * Math.min(1, dt * 3), -3 * dt, 3 * dt);
-            want = Math.min(want, fishW * 2);
-          }
           swim(k, want, dt, koiBubbles, t, false);
-          k.x = clamp(cx + k.x, k.L * 0.9, W - k.L * 0.9) - cx;
-          k.y = clamp(cy + k.y, top + k.L * 0.5, H - k.L * 0.5) - cy;
           k.front = Math.max(0, k.front - dt / 3);
           const zf = z + k.front * (1 - z);
           const zz = zf + k.pull * (1 - zf);
