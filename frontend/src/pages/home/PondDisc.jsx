@@ -1,7 +1,7 @@
 import { Reveal, MaskLine } from "@/components/Motion";
 
 // The owner's photograph of the suede disc, with its studio background removed so it rests on the page.
-const DISC = "/ornaments/pond-disc.webp";
+const DISC = "/ornaments/pond-disc-v2.webp";
 
 // The cream suede disc that accompanies the bracelet, set out like the sections above it.
 export function PondDisc() {

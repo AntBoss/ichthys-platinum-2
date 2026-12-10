@@ -5,20 +5,21 @@ import { DiamondNotes } from "@/pages/home/DiamondNotes";
 import { VideoMorph } from "@/pages/home/VideoMorph";
 import { DiamondLight } from "@/pages/home/DiamondLight";
 
-function Shot({ it, ratio, priority = false, still = false }) {
+function Shot({ it, ratio, priority = false }) {
   if (it.video) return <VideoMorph it={it} />;
   const zoom = Number(it.zoom) || 1;
   return (
-    <figure className={`group relative w-full overflow-hidden ${it.contain ? "bg-porcelain" : it.dark ? "bg-ink" : "bg-[#F4EBEB]"} ${ratio}`} style={still ? { touchAction: "pan-x pan-y", WebkitTouchCallout: "none", userSelect: "none" } : undefined}>
-      {/* `still` photos never change on hover, click or tap. */}
-      <div className={`absolute inset-0 transition-transform duration-[2200ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${still ? "" : "group-hover:scale-[1.03]"}`}>
+    // Taps never zoom (no double-tap zoom, no long-press preview); two-finger pinch zoom still works.
+    <figure className={`group relative w-full overflow-hidden ${it.contain ? "bg-porcelain" : it.dark ? "bg-ink" : "bg-[#F4EBEB]"} ${ratio}`} style={{ touchAction: "manipulation", WebkitTouchCallout: "none" }}>
+      {/* The gentle hover zoom plays only for a real mouse on desktop. */}
+      <div className="absolute inset-0 transition-transform duration-[2200ms] ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]">
         <img
           src={mediaUrl(it.src)}
           alt={it.alt}
           loading={priority ? "eager" : "lazy"}
           decoding="async"
-          className={`h-full w-full ${it.contain ? "object-contain mix-blend-multiply" : "object-cover"} ${still ? "pointer-events-none" : ""}`}
-          draggable={still ? false : undefined}
+          className={`h-full w-full ${it.contain ? "object-contain mix-blend-multiply" : "object-cover"}`}
+          draggable={false}
           style={{ objectPosition: it.focus || "50% 50%", transform: `scale(${zoom})`, transformOrigin: it.focus || "50% 50%" }}
         />
         {it.light && <DiamondLight light={it.light} focus={it.focus} zoom={zoom} />}
@@ -62,7 +63,7 @@ function Pair({ items, start }) {
     <div className="shell grid gap-10 py-10 sm:grid-cols-2 sm:gap-5 lg:gap-8 lg:py-16" data-testid={`creation-pair-${start}`}>
       {items.map((it, k) => (
         <div key={k} className={k === 1 ? "sm:mt-24 lg:mt-40" : ""} data-testid={`creation-item-${start + k}`}>
-          <ClipReveal><Shot it={it} ratio="aspect-[4/5]" still /></ClipReveal>
+          <ClipReveal><Shot it={it} ratio="aspect-[4/5]" /></ClipReveal>
           <div className="mt-5">
             <p className="font-display text-xl italic text-ink">{it.title}</p>
           </div>

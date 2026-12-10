@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
+import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import { Reveal, MaskLine } from "@/components/Motion";
 import { TapHint } from "@/pages/home/BoxOpening";
 
-const FRONT = "https://customer-assets-eiarnc6j.emergentagent.net/job_ichthys-platinum--39qb730y/artifacts/ffd17a175eb29d9b_Gemini_Generated_Image_7utogn7utogn7uto.webp";
-const BACK = "https://customer-assets-eiarnc6j.emergentagent.net/job_ichthys-platinum--39qb730y/artifacts/a6b6c503c5ce2b32_Gemini_Generated_Image_3dgb6q3dgb6q3dgb.webp";
-const face = "absolute inset-0 h-full w-full object-cover";
+// The clasp's two engraved faces, cut out of their photographs, over the empty plush they rest on.
+const PLATE = "/ornaments/clasp-plate.webp";
+const FRONT = "/ornaments/clasp-c.webp";
+const BACK = "/ornaments/clasp-t.webp";
+const face = "absolute inset-0 h-full w-full object-cover [backface-visibility:hidden]";
 
 // A soft band of light passing over the engraved initial once the clasp has settled.
 const InitialGlint = () => (
@@ -15,27 +17,29 @@ const InitialGlint = () => (
   </span>
 );
 
-// The platinum lobster clasp: one side carries a C, the other a T. A tap turns it over with the same dissolve as the box.
+// The platinum lobster clasp: one side carries a C, the other a T. A tap turns it a smooth 180°
+// about the chain, so the C face rotates away and the T face comes round, exactly as in the hand.
 function Clasp() {
   const reduce = useReducedMotion();
   const [flipped, setFlipped] = useState(false);
   const [turns, setTurns] = useState(0);
   const [verb] = useState(() => (typeof window !== "undefined" && window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ? "Click" : "Tap"));
-  const p = useMotionValue(0);
-  const backOpacity = useTransform(p, [0, 1], [0, 1]);
-  const backScale = useTransform(p, [0, 1], [1.05, 1]);
-  const frontScale = useTransform(p, [0, 1], [1, 1.03]);
-  const frontBlur = useTransform(p, (v) => `blur(${(v * 3).toFixed(2)}px)`);
+  const angle = useMotionValue(0);
   const turn = () => {
     const next = !flipped;
     setFlipped(next);
     setTurns((n) => n + 1);
-    animate(p, next ? 1 : 0, reduce ? { duration: 0 } : { duration: 1.6, ease: [0.65, 0, 0.35, 1] });
+    animate(angle, next ? 180 : 0, reduce ? { duration: 0 } : { duration: 1.6, ease: [0.65, 0, 0.35, 1] });
   };
   return (
-    <button type="button" onClick={turn} aria-label={flipped ? "Turn the clasp to show the C" : "Turn the clasp to show the T"} className="relative isolate block aspect-[4/3] w-full cursor-pointer overflow-hidden bg-porcelain [transform:translateZ(0)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-bordeaux" data-testid="clasp-flip-toggle">
-      <motion.img src={FRONT} alt="The platinum lobster clasp, engraved with the initial C" loading="lazy" decoding="async" className={face} style={{ scale: frontScale, filter: frontBlur }} data-testid="clasp-front" />
-      <motion.img src={BACK} alt="The reverse of the platinum lobster clasp, engraved with the initial T" loading="lazy" decoding="async" className={face} style={{ opacity: backOpacity, scale: backScale }} data-testid="clasp-back" />
+    <button type="button" onClick={turn} aria-label={flipped ? "Turn the clasp to show the C" : "Turn the clasp to show the T"} className="relative isolate block aspect-[4/3] w-full cursor-pointer overflow-hidden bg-porcelain [transform:translateZ(0)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-bordeaux" style={{ touchAction: "manipulation" }} data-testid="clasp-flip-toggle">
+      <img src={PLATE} alt="" className="absolute inset-0 h-full w-full object-cover" draggable={false} aria-hidden="true" />
+      <div className="absolute inset-0 [perspective:1600px]">
+        <motion.div className="absolute inset-0 [transform-style:preserve-3d]" style={{ rotateY: angle }}>
+          <img src={FRONT} alt="The platinum lobster clasp, engraved with the initial C" decoding="async" className={face} draggable={false} data-testid="clasp-front" />
+          <img src={BACK} alt="The reverse of the platinum lobster clasp, engraved with the initial T" decoding="async" className={face} style={{ transform: "rotateY(180deg)" }} draggable={false} data-testid="clasp-back" />
+        </motion.div>
+      </div>
       {turns > 0 && !reduce && <InitialGlint key={turns} />}
       {/* Kept mounted (no key) so the hint never blinks out while the clasp turns. */}
       <TapHint label={`${verb} to turn`} testId="clasp-flip-hint" />

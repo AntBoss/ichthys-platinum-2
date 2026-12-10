@@ -27,8 +27,8 @@ export function MaskLine({ children, delay = 0, className = "", inView = false }
       <span className="-mb-[0.14em] block overflow-hidden pb-[0.22em]">
         <motion.span
           className="block will-change-transform"
-          variants={{ hidden: { y: "108%" }, show: { y: "0%" } }}
-          transition={{ duration: 1.35, ease: EASE, delay }}
+          variants={{ hidden: { y: "140%", opacity: 0 }, show: { y: "0%", opacity: 1 } }}
+          transition={{ duration: 1.35, ease: EASE, delay, opacity: { duration: 0.5, delay } }}
         >
           {children}
         </motion.span>

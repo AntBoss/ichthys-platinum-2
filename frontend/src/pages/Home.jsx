@@ -3,8 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useContent } from "@/lib/content";
 import { abs, mediaUrl, paragraphs } from "@/lib/site";
 import { Seo } from "@/components/Seo";
-import { Reveal, MaskLine, Hairline, ClipReveal, PageFade } from "@/components/Motion";
-import { Frame } from "@/components/Media";
+import { Reveal, MaskLine, Hairline, PageFade } from "@/components/Motion";
 import { Marquee } from "@/components/Marquee";
 import { Ornament } from "@/components/Ornament";
 import { HeroBracelet } from "@/pages/home/HeroBracelet";
@@ -79,7 +78,7 @@ function Craft({ c }) {
     <section className="relative isolate overflow-x-clip" data-testid="home-craft">
       <Ornament name="pair-fish" from="right" opacity={0.55} className="right-0 top-6 w-[50%] sm:w-[34%] lg:top-14 lg:w-[24%]" />
       <div className="shell py-28 lg:py-44">
-      <div className="mb-14 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
+      <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
         <div>
         <Reveal><p className="eyebrow mb-8">The Making Of</p></Reveal>
         <h2 className="font-display text-[clamp(2.4rem,6vw,5.5rem)] font-light leading-none">
@@ -92,9 +91,6 @@ function Craft({ c }) {
           {c.craftSentiment && <RoseFrame text={c.craftSentiment} />}
         </div>
       </div>
-      <ClipReveal>
-        <Frame src={c.craftMedia} poster={c.craftPoster} alt="Production footage of The Ichthys" label="Production footage of The Ichthys at the bench" ratio="aspect-[4/5] sm:aspect-[21/9]" />
-      </ClipReveal>
       </div>
     </section>
   );
