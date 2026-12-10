@@ -341,7 +341,9 @@ function step(k, dt, P, bubbles, t) {
     k.Lf = fishW * 0.7 * (0.95 + 0.15 * (k.seed / TAU));
     k.shrink = Math.max(k.shrink, smooth(clamp((1 - d / k.d0 - 0.3) / 0.7)));
     k.L = k.L0 + (k.Lf - k.L0) * k.shrink;
-    const inside = ((k.x - P.x) / P.R) ** 2 + ((k.y - P.y) / P.ry) ** 2 < 0.8;
+    // It dives in only on reaching its own spot, so splashes land at varying heights across the logo.
+    const near = Math.hypot(tx - k.x, ty - k.y) < Math.max(28, P.ry * 0.22);
+    const inside = near && ((k.x - P.x) / P.R) ** 2 + ((k.y - P.y) / P.ry) ** 2 < 0.9;
     if (inside) {
       // Into the water: a small splash, and the footer pond takes the koi from here.
       if (P.vis) splashAt(k.x, k.y);

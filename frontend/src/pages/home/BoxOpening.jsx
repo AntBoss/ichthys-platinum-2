@@ -44,7 +44,7 @@ const makeMigrants = (r) => {
       x, y, side, heading, L,
       hist: [{ x, y }, { x: x - Math.cos(heading) * L * 2.4, y: y - Math.sin(heading) * L * 2.4 }],
       explore: { x: wx, y: wy },
-      home: { x: rnd(-0.55, 0.55), y: rnd(-0.35, 0.35) },
+      home: { x: rnd(-0.6, 0.6), y: rnd(-0.78, 0.78) },
       boxMid: sy + r.top + r.height / 2,
       age: 0, reveal: rnd(0, 0.35), twirl: rnd(1.6, 2.6), roam: rnd(1.2, 2.2), speed: rnd(120, 180),
       spin: (Math.random() < 0.5 ? -1 : 1) * rnd(3.4, 5.2), drift: rnd(30, 70), lift: rnd(70, 130),

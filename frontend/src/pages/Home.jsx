@@ -74,8 +74,9 @@ function Materials() {
 }
 
 function Craft({ c }) {
+  // Clipped on all sides, so falling leaves vanish the moment they reach the box section below.
   return (
-    <section className="relative isolate overflow-x-clip" data-testid="home-craft">
+    <section className="relative isolate overflow-clip" data-testid="home-craft">
       <Ornament name="pair-fish" from="right" opacity={0.55} className="right-0 top-6 w-[50%] sm:w-[34%] lg:top-14 lg:w-[24%]" />
       <div className="shell py-28 lg:py-44">
       <div className="flex flex-col justify-between gap-8 lg:flex-row lg:items-end">

@@ -4,7 +4,8 @@ import { Reveal, MaskLine } from "@/components/Motion";
 import { TapHint } from "@/pages/home/BoxOpening";
 
 const FRONT = "https://customer-assets-eiarnc6j.emergentagent.net/job_ichthys-platinum--39qb730y/artifacts/cfbfab2f0083f479_Engraved%20Silver%20C%20Clasp%20on%20Chain.png";
-const BACK = "https://customer-assets-eiarnc6j.emergentagent.net/job_ichthys-platinum--39qb730y/artifacts/f219a12b3bb142ff_Silver%20Clasp%20with%20Engraved%20T.png";
+// The T side, rescaled so its clasp matches the C side's exact size and proportions, on the same chain line.
+const BACK = "/ornaments/clasp-t-fit.webp";
 const face = "absolute inset-0 h-full w-full object-cover";
 
 // A soft band of light passing over the engraved initial once the clasp has settled.

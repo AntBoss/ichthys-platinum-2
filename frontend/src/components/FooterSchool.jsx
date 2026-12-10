@@ -214,6 +214,21 @@ export function FooterSchool({ logoSrc }) {
           }
           f.ox += f.vx * dt;
           f.oy += f.vy * dt;
+          // Stay inside the pond: near its edges a fish is eased back in and turns along the
+          // edge, and it can never cross it, so no fish is ever cut off by the frame.
+          {
+            const mx = fishW * 0.75;
+            const my = fishW * 0.5;
+            const px = x + f.ox;
+            const py = y + f.oy;
+            const ex = px < mx ? mx - px : px > W - mx ? W - mx - px : 0;
+            const ey = py < my ? my - py : py > H - my ? H - my - py : 0;
+            const e = Math.min(1, dt * 8);
+            if (ex) { f.ox += ex * e; if (Math.sign(f.vx) !== Math.sign(ex)) f.vx *= 1 - e; }
+            if (ey) { f.oy += ey * e; if (Math.sign(f.vy) !== Math.sign(ey)) f.vy *= 1 - e; }
+            f.ox = clamp(x + f.ox, fishW * 0.5, W - fishW * 0.5) - x;
+            f.oy = clamp(y + f.oy, fishW * 0.3, H - fishW * 0.3) - y;
+          }
           // Heading follows the fish's real motion, smoothed so turns are graceful.
           const hx = dx * R * 0.2 + f.vx;
           const hy = dy * R * 0.2 + f.vy;
