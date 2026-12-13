@@ -39,11 +39,17 @@ function Swim({ rtl }) {
   useEffect(() => {
     const cvs = ref.current;
     const ctx = cvs.getContext("2d");
-    const vw = cvs.offsetWidth;
-    const h = cvs.offsetHeight;
+    let vw = cvs.offsetWidth;
+    let h = cvs.offsetHeight;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    cvs.width = Math.round(vw * dpr);
-    cvs.height = Math.round(h * dpr);
+    const size = () => {
+      vw = cvs.offsetWidth;
+      h = cvs.offsetHeight;
+      cvs.width = Math.round(vw * dpr);
+      cvs.height = Math.round(h * dpr);
+    };
+    size();
+    window.addEventListener("resize", size);
     const k = makeKoi(vw, h, rtl);
     const bubbles = [];
     // A slow emergence, then an easy, continuous gain in pace across the page.
@@ -59,7 +65,8 @@ function Swim({ rtl }) {
       t += dt;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, vw, h);
-      if (t > DELAY) {
+      const out = rtl ? k.x < -k.L * 2.4 : k.x > vw + k.L * 2.4;
+      if (t > DELAY && !out) {
         k.age += dt;
         k.alpha = 0.85 * smooth(clamp(k.age / 0.8));
         // Nearly straight: only a soft, irregular meander around its course, kept to the header's middle.
@@ -87,13 +94,19 @@ function Swim({ rtl }) {
         for (let i = bubbles.length - 1; i >= 0; i -= 1) if (t - bubbles[i].born > bubbles[i].life) bubbles.splice(i, 1);
         bubbles.forEach((b) => drawBubble(ctx, b, t - b.born, 0, 0));
         drawKoi(ctx, k, 0, 0);
+      } else if (out) {
+        // Gone from view: no more bubbles; the last ones rise and fade out.
+        for (let i = bubbles.length - 1; i >= 0; i -= 1) if (t - bubbles[i].born > bubbles[i].life) bubbles.splice(i, 1);
+        bubbles.forEach((b) => drawBubble(ctx, b, t - b.born, 0, 0));
       }
-      const out = rtl ? k.x < -k.L * 2.4 : k.x > vw + k.L * 2.4;
       if (out && !bubbles.length) return;
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", size);
+    };
   }, [rtl]);
   return <canvas ref={ref} className="absolute inset-0 h-full w-full" data-testid="header-fish" data-direction={rtl ? "rtl" : "ltr"} />;
 }

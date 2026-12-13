@@ -410,6 +410,9 @@ export function FooterSchool({ logoSrc }) {
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(wrap.current);
+    // The footer too: its width (edge to edge) and its link columns move the line and edges.
+    const foot = wrap.current.closest("footer");
+    if (foot) ro.observe(foot);
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       if (visible) start();
