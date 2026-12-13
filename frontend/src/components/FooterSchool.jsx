@@ -104,16 +104,26 @@ export function FooterSchool({ logoSrc }) {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const W = el.offsetWidth;
       const H = el.offsetHeight;
+      // The canvases span the footer's full width (edge to edge), not just the logo's container;
+      // fish keep the container's coordinates, only what is visible widens.
+      const foot = el.closest("footer");
+      const fr = foot?.getBoundingClientRect();
+      const wr0 = el.getBoundingClientRect();
+      const offL = fr ? fr.left - wr0.left : 0;
+      // Where the footer's line sits above this wrapper (phones), the canvases reach up to it too.
+      const offT = fr ? Math.min(0, Math.floor(fr.top - wr0.top)) : 0;
+      const CW = fr ? fr.width : W;
       [back.current, front.current].forEach((c) => {
-        c.width = Math.round(W * dpr);
-        c.height = Math.round(H * dpr);
+        c.width = Math.round(CW * dpr);
+        c.height = Math.round((H - offT) * dpr);
+        c.style.left = `${offL}px`;
+        c.style.width = `${CW}px`;
+        c.style.top = `${offT}px`;
+        c.style.height = `${H - offT}px`;
       });
       const lr = lg.getBoundingClientRect();
-      const wr = el.getBoundingClientRect();
-      // The pond's upper edge is the footer's burgundy line, which sits above this wrapper's top.
-      const line = el.closest("footer")?.getBoundingClientRect().top ?? wr.top;
-      const top = Math.max(0, line - wr.top + 1);
-      dims = { W, H, dpr, top, lx: lr.left - wr.left, ly: lr.top - wr.top, lw: lr.width, lh: lr.height };
+      const wr = wr0;
+      dims = { W, H, dpr, offL, offT, CW, foot, lx: lr.left - wr.left, ly: lr.top - wr.top, lw: lr.width, lh: lr.height };
     };
 
     const frame = (now) => {
@@ -121,7 +131,10 @@ export function FooterSchool({ logoSrc }) {
       last = now;
       t += dt;
       if (dims && fish.naturalWidth) {
-        const { W, H, dpr, top, lx, ly, lw, lh } = dims;
+        const { W, H, dpr, offL, offT, CW, foot, lx, ly, lw, lh } = dims;
+        // The visible top is read live each frame, so it always sits exactly at the burgundy line
+        // (whatever has shifted the layout since the last measure). The line is the footer's top pixel.
+        const top = foot ? foot.getBoundingClientRect().top - wrap.current.getBoundingClientRect().top + 1 : offT;
         const cx = lx + lw / 2;
         const cy = ly + lh / 2;
         const R = lw * 0.5;
@@ -136,21 +149,21 @@ export function FooterSchool({ logoSrc }) {
         const bctx = back.current.getContext("2d");
         const fctx = front.current.getContext("2d");
         [bctx, fctx].forEach((c) => {
-          c.setTransform(dpr, 0, 0, dpr, 0, 0);
-          c.clearRect(0, 0, W, H);
+          c.setTransform(dpr, 0, 0, dpr, -offL * dpr, -offT * dpr);
+          c.clearRect(offL, offT, CW, H - offT);
           c.globalAlpha = 1;
           c.globalCompositeOperation = "source-over";
           // Fish swim freely, but above the burgundy line they pass behind the section above.
           c.save();
           c.beginPath();
-          c.rect(0, top, W, H - top);
+          c.rect(offL, top, CW, H - top);
           c.clip();
         });
 
         // A fish returning from behind the section above stirs a faint ripple along the line.
         const lineRipple = (o, px, py) => {
           const above = py < top;
-          if (o.above && !above && top > 0 && !(o.rippleAt > t - 1.2)) {
+          if (o.above && !above && foot && !(o.rippleAt > t - 1.2)) {
             o.rippleAt = t;
             ripples.push({ x: px, y: top, born: t, ph: Math.random() * TAU, size: 0.7, faint: 0.3 });
           }
@@ -419,9 +432,9 @@ export function FooterSchool({ logoSrc }) {
 
   return (
     <div ref={wrap} onPointerMove={track} onPointerDown={feed} onPointerLeave={leave} className="relative translate-y-6 py-16 sm:translate-y-12 sm:py-20" data-testid="footer-school">
-      {!reduce && <canvas ref={back} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" data-testid="footer-school-back" />}
+      {!reduce && <canvas ref={back} className="pointer-events-none absolute inset-y-0 left-0 h-full w-full" aria-hidden="true" data-testid="footer-school-back" />}
       <img ref={logoRef} src={logoSrc} alt="" aria-hidden="true" className="relative z-10 mx-auto w-full max-w-[1100px] opacity-[0.07]" loading="lazy" decoding="async" />
-      {!reduce && <canvas ref={front} className="pointer-events-none absolute inset-0 z-20 h-full w-full" aria-hidden="true" data-testid="footer-school-front" />}
+      {!reduce && <canvas ref={front} className="pointer-events-none absolute inset-y-0 left-0 z-20 h-full w-full" aria-hidden="true" data-testid="footer-school-front" />}
     </div>
   );
 }
