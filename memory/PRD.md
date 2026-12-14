@@ -126,6 +126,8 @@ React (CRA/craco) + Tailwind + framer-motion + Lenis + react-helmet-async; FastA
 - Header fish is now a burgundy butterfly koi, straight course, bubbles instead of water lines, still alternates direction per page.
 - Header koi drawn by koi3d.js: volumetric cross-sections rolled along the spine (head leads, fins/veils lag), pale belly, sheen, rim shade, dorsal fin profile, side-aware eyes/gill; no markings/scales. Pace scales with width so phone crossings take as long as desktop (~10-11s).
 - Header koi entrance waits for page load + steady frames, then uses a smoothed time step (no start-up stutter). Roll variety: full roll alternates with a half roll (onto its back and back) or a slow side glide.
+- 2026-12-14: Header koi in front of header text (z-10). Rolls randomized (25% of crossings none; random timing/kind). Koi body now follows the live head position every frame (fixes slow-speed stepping at entry, all koi). Restored the missing outer platinum rim beneath the pavé near the chain ring in /emblem/pendant-pave.webp (Story of Two Lines) and the pavé photo (now local /emblem/pave-photo.webp); SW version bumped.
+- Header koi palette made solid (pre-mixed over ivory) so it visibly covers the header lettering; platinum rail in both pavé images thickened to match the adjacent rail.
 - Box koi dive in at randomized heights across the logo; arrival radius covers turning circle so none loop.
 
 

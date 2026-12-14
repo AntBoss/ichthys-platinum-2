@@ -18,10 +18,11 @@ const PINK = { ink: INK, inkSoft: INK_SOFT, body: BODY, mark: MARK, fin: FIN, fi
 export const BURGUNDY = {
   ink: "rgba(66, 16, 31, 0.85)",
   inkSoft: "rgba(66, 16, 31, 0.4)",
-  body: "rgba(101, 28, 50, 0.62)",
-  fin: "rgba(101, 28, 50, 0.2)",
+  // Solid (pre-mixed over ivory) so the koi passes in front of the header lettering and hides it.
+  body: "rgb(152, 104, 117)",
+  fin: "rgba(196, 166, 173, 0.8)",
   finInk: "rgba(66, 16, 31, 0.6)",
-  belly: "rgba(168, 92, 112, 0.55)",
+  belly: "rgb(205, 162, 171)",
   sheen: "rgba(255, 236, 238, 0.2)",
   rim: "rgba(40, 8, 18, 0.2)",
 };
@@ -53,8 +54,15 @@ function pond() {
 
 /* ---------- the spine: the body follows the path its head has swum ---------- */
 function record(k) {
+  // The newest point is always the head itself, so the body follows it continuously at any speed
+  // (a slow koi would otherwise advance in visible 1.2px steps).
   const h = k.hist[0];
-  if (!h || Math.hypot(k.x - h.x, k.y - h.y) > 1.2) k.hist.unshift({ x: k.x, y: k.y });
+  const h1 = k.hist[1];
+  if (!h || !h1 || Math.hypot(k.x - h1.x, k.y - h1.y) > 1.2) k.hist.unshift({ x: k.x, y: k.y });
+  else {
+    h.x = k.x;
+    h.y = k.y;
+  }
   let len = 0;
   for (let i = 1; i < k.hist.length; i += 1) {
     len += Math.hypot(k.hist[i].x - k.hist[i - 1].x, k.hist[i].y - k.hist[i - 1].y);

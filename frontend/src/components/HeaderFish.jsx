@@ -25,7 +25,8 @@ function makeKoi(vw, h, rtl) {
     age: 0,
     alpha: 0,
     rollDir: Math.random() < 0.5 ? -1 : 1,
-    nextRoll: rnd(2.2, 3.6),
+    // Spontaneous: some crossings have no roll at all, others roll anywhere along the way.
+    nextRoll: Math.random() < 0.25 ? Infinity : rnd(1.5, 8.5),
     rollEnd: 0,
     rollDur: 1.6,
     rollAct: 0,
@@ -86,7 +87,7 @@ function Swim({ rtl }) {
       const out = rtl ? k.x < -k.L * 2.4 : k.x > vw + k.L * 2.4;
       if (!out) {
         k.age += dt;
-        k.alpha = 0.85 * smooth(clamp(k.age / 0.8));
+        k.alpha = smooth(clamp(k.age / 0.8));
         // Nearly straight: only a soft, irregular meander around its course, kept to the header's middle.
         const drift = 0.07 * Math.sin(k.age * 0.9 + k.seed) + 0.04 * Math.sin(k.age * 2.1 + k.seed * 2);
         const pull = clamp((h / 2 - k.y) / h, -0.2, 0.2);
@@ -94,7 +95,9 @@ function Swim({ rtl }) {
         // Between full barrel rolls: either a half roll (onto its back and back again) or a slow
         // glide on its side with fins spread; then the next full roll.
         if (k.age > k.nextRoll && !k.rollEnd) {
-          k.rollKind = k.rollKind === "full" ? (Math.random() < 0.5 ? "half" : "glide") : "full";
+          const r = Math.random();
+          const kind = r < 0.45 ? "full" : r < 0.75 ? "half" : "glide";
+          k.rollKind = kind !== "full" && kind === k.rollKind ? "full" : kind;
           k.rollStart = k.age;
           k.rollDur = k.rollKind === "glide" ? rnd(2.6, 3.4) : k.rollKind === "half" ? rnd(1.6, 2) : rnd(1.5, 1.9);
           k.rollEnd = k.age + k.rollDur;
@@ -106,7 +109,7 @@ function Swim({ rtl }) {
             k.rollAct = 0;
             k.rollEnd = 0;
             k.rollDir = Math.random() < 0.7 ? k.rollDir : -k.rollDir;
-            k.nextRoll = k.age + rnd(2.8, 5.5);
+            k.nextRoll = Math.random() < 0.35 ? Infinity : k.age + rnd(1.5, 7);
           }
         }
         const v0 = 40 * pace();
@@ -151,7 +154,7 @@ export function HeaderFish({ path }) {
   if (rtl.current == null) rtl.current = directionFor(path);
   if (reduce) return null;
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true" data-testid="header-fish-layer">
+    <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden="true" data-testid="header-fish-layer">
       <Swim rtl={rtl.current} />
     </div>
   );
