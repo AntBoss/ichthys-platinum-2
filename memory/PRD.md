@@ -125,6 +125,7 @@ React (CRA/craco) + Tailwind + framer-motion + Lenis + react-helmet-async; FastA
 - Footer fish canvases span the footer edge to edge and reach up to the burgundy line on every width (live line read each frame, re-measured on footer/page changes).
 - Header fish is now a burgundy butterfly koi, straight course, bubbles instead of water lines, still alternates direction per page.
 - Header koi drawn by koi3d.js: volumetric cross-sections rolled along the spine (head leads, fins/veils lag), pale belly, sheen, rim shade, dorsal fin profile, side-aware eyes/gill; no markings/scales. Pace scales with width so phone crossings take as long as desktop (~10-11s).
+- Header koi entrance waits for page load + steady frames, then uses a smoothed time step (no start-up stutter). Roll variety: full roll alternates with a half roll (onto its back and back) or a slow side glide.
 - Box koi dive in at randomized heights across the logo; arrival radius covers turning circle so none loop.
 
 

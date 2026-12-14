@@ -9,9 +9,14 @@ const TAU = Math.PI * 2;
 const DEPTH = 0.8; // cross-section height relative to its width
 
 // Roll angle of the body at time tau (the head leads, so later parts read an earlier time).
+// Full: one whole turn. Half: over onto its back and back again. Glide: eases onto its side,
+// holds there while it glides, then rights itself.
 export function rollAt(k, tau) {
   if (k.rollStart == null) return 0;
-  return k.rollDir * TAU * smooth(clamp((tau - k.rollStart) / k.rollDur));
+  const p = clamp((tau - k.rollStart) / k.rollDur);
+  if (k.rollKind === "half") return k.rollDir * Math.PI * (1 - Math.cos(TAU * p)) * 0.5;
+  if (k.rollKind === "glide") return k.rollDir * 1.15 * smooth(clamp(p / 0.28)) * smooth(clamp((1 - p) / 0.28));
+  return k.rollDir * TAU * smooth(p);
 }
 
 // A point given in cross-section coordinates (lateral X, dorsal Y) after rolling by f.

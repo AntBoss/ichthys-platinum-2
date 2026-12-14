@@ -60,31 +60,48 @@ function Swim({ rtl }) {
     let raf = 0;
     let last = performance.now();
     let t = 0;
-    const DELAY = 0.5;
+    // The koi waits, unseen just off-screen, until the page has finished loading and the browser is
+    // delivering steady frames, so its entrance is never caught in the page's start-up work.
+    let started = false;
+    let steady = 0;
+    let dtS = 1 / 60;
 
     const frame = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const raw = Math.min(0.1, (now - last) / 1000);
       last = now;
+      if (!started) {
+        steady = raw < 0.024 ? steady + 1 : 0;
+        t += raw;
+        if ((document.readyState === "complete" && steady >= 24) || t > 5) started = true;
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      // A softly averaged time step: an occasional slow frame is absorbed over the next few,
+      // instead of showing as a jump or a stall in the koi's motion.
+      dtS += (raw - dtS) * 0.12;
+      const dt = dtS;
       t += dt;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, vw, h);
       const out = rtl ? k.x < -k.L * 2.4 : k.x > vw + k.L * 2.4;
-      if (t > DELAY && !out) {
+      if (!out) {
         k.age += dt;
         k.alpha = 0.85 * smooth(clamp(k.age / 0.8));
         // Nearly straight: only a soft, irregular meander around its course, kept to the header's middle.
         const drift = 0.07 * Math.sin(k.age * 0.9 + k.seed) + 0.04 * Math.sin(k.age * 2.1 + k.seed * 2);
         const pull = clamp((h / 2 - k.y) / h, -0.2, 0.2);
         k.heading = k.base + drift * (rtl ? -1 : 1) + (rtl ? -pull : pull);
-        // The barrel roll: one full turn about the long axis, travelling from head to tail.
+        // Between full barrel rolls: either a half roll (onto its back and back again) or a slow
+        // glide on its side with fins spread; then the next full roll.
         if (k.age > k.nextRoll && !k.rollEnd) {
+          k.rollKind = k.rollKind === "full" ? (Math.random() < 0.5 ? "half" : "glide") : "full";
           k.rollStart = k.age;
-          k.rollDur = rnd(1.5, 1.9);
+          k.rollDur = k.rollKind === "glide" ? rnd(2.6, 3.4) : k.rollKind === "half" ? rnd(1.6, 2) : rnd(1.5, 1.9);
           k.rollEnd = k.age + k.rollDur;
         }
         if (k.rollEnd) {
           const p = clamp((k.age - k.rollStart) / (k.rollDur + 0.6));
-          k.rollAct = Math.sin(Math.PI * p);
+          k.rollAct = Math.sin(Math.PI * p) * (k.rollKind === "glide" ? 0.25 : 1);
           if (p >= 1) {
             k.rollAct = 0;
             k.rollEnd = 0;
@@ -93,7 +110,8 @@ function Swim({ rtl }) {
           }
         }
         const v0 = 40 * pace();
-        const want = v0 + (cruise() - v0) * smooth(clamp(k.age / 5)) * (1 + 0.12 * k.rollAct);
+        const glide = k.rollEnd && k.rollKind === "glide" ? Math.sin(Math.PI * clamp((k.age - k.rollStart) / k.rollDur)) : 0;
+        const want = (v0 + (cruise() - v0) * smooth(clamp(k.age / 5)) * (1 + 0.12 * k.rollAct)) * (1 - 0.25 * glide);
         // Livelier bubbles during a roll, a lighter trickle otherwise.
         swim(k, want, dt, bubbles, t, k.rollEnd > 0 || Math.sin(k.age * 1.3 + k.seed) > 0.4);
         for (let i = bubbles.length - 1; i >= 0; i -= 1) if (t - bubbles[i].born > bubbles[i].life) bubbles.splice(i, 1);
