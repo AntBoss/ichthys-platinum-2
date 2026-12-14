@@ -160,16 +160,6 @@ export function FooterSchool({ logoSrc }) {
           c.clip();
         });
 
-        // A fish returning from behind the section above stirs a faint ripple along the line.
-        const lineRipple = (o, px, py) => {
-          const above = py < top;
-          if (o.above && !above && foot && !(o.rippleAt > t - 1.2)) {
-            o.rippleAt = t;
-            ripples.push({ x: px, y: top, born: t, ph: Math.random() * TAU, size: 0.7, faint: 0.3 });
-          }
-          o.above = above;
-        };
-
         const placed = school.map((f) => {
           // Each fish drifts a little ahead or behind, wider or tighter, in its own rhythm.
           const th = orbit - f.lag + 0.06 * Math.sin(t * 0.37 + f.seed);
@@ -245,7 +235,6 @@ export function FooterSchool({ logoSrc }) {
           }
           f.ox += f.vx * dt;
           f.oy += f.vy * dt;
-          lineRipple(f, x + f.ox, y + f.oy);
           // Heading follows the fish's real motion, smoothed so turns are graceful.
           const hx = dx * R * 0.2 + f.vx;
           const hy = dy * R * 0.2 + f.vy;
@@ -291,7 +280,7 @@ export function FooterSchool({ logoSrc }) {
             const e = 1 - (1 - age) ** 3;
             const rad = fishW * (0.25 + 2.4 * e) * (1 - j * 0.12) * (rp.size ?? 1);
             fctx.save();
-            fctx.globalAlpha = 0.55 * (rp.faint ?? 1) * (1 - age) ** 1.4;
+            fctx.globalAlpha = 0.55 * (1 - age) ** 1.4;
             fctx.strokeStyle = INK;
             fctx.lineWidth = 0.8;
             fctx.beginPath();
@@ -347,7 +336,6 @@ export function FooterSchool({ logoSrc }) {
           const px = cx + k.x;
           const py = cy + k.y;
           if (px < k.L * 0.6 || px > W - k.L * 0.6 || py < k.L * 0.4 || py > H - k.L * 0.4) k.startleEnd = 0;
-          lineRipple(k, px, py);
           const startled = k.startleEnd > t;
           if (cur) {
             const a = t * 1.3 * k.dir + k.seed;

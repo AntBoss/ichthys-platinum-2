@@ -122,6 +122,7 @@ React (CRA/craco) + Tailwind + framer-motion + Lenis + react-helmet-async; FastA
 - T clasp normalized to C proportions (clasp-t-fit.webp); C/T dissolve no longer scales either image.
 - Craft section clips falling leaves at its boundary (mobile).
 - Footer fish swim freely again (no containment); above the footer's burgundy line they are masked (appear to pass behind the section above). A faint ripple spreads from the line when a fish returns below it. Koi splash targets stay below the line.
+- 2026-12-14: Removed the burgundy-line ripple: fish cross the line (visibility mask only) with no effects. Tap splash + box-koi arrival splash kept.
 - Footer fish canvases span the footer edge to edge and reach up to the burgundy line on every width (live line read each frame, re-measured on footer/page changes).
 - Header fish is now a burgundy butterfly koi, straight course, bubbles instead of water lines, still alternates direction per page.
 - Header koi drawn by koi3d.js: volumetric cross-sections rolled along the spine (head leads, fins/veils lag), pale belly, sheen, rim shade, dorsal fin profile, side-aware eyes/gill; no markings/scales. Pace scales with width so phone crossings take as long as desktop (~10-11s).
