@@ -39,7 +39,7 @@ export const DEFAULT_CONTENT = {
     unionLabel: "One symbol",
     paveLabel: "In diamonds",
     signature: "Two lines. Two hands. One faith. One creation.",
-    paveImage: "/emblem/pendant-pave.webp?v=4",
+    paveImage: "/emblem/pendant-pave.webp?v=5",
     paveImageKind: "Conceptual rendering",
     paveCaption: "Within the bracelet, the emblem is traced in 32 natural pavé diamonds.",
     paveConceptualNote: "Conceptual illustration · not the actual setting",

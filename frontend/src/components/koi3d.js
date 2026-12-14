@@ -47,6 +47,7 @@ export function drawKoi3D(ctx, k) {
 
   // Butterfly veils: horizontal membranes that trail the roll, billowing as they turn edge-on.
   const tail = spine(k, 0.94, 1.85, 12, (s) => wave(Math.min(s, 1)) + Math.sin(fl * 1.15 - (s - 1) * 4.2) * L * 0.1 * (s - 0.94) ** 1.3);
+  const veils = [];
   [-1, 1].forEach((side) => {
     const out = [];
     const inn = [];
@@ -61,7 +62,7 @@ export function drawKoi3D(ctx, k) {
       out.push(at(p, lat(side * spread, billow, c, s)));
       inn.push(at(p, lat(side * spreadIn, billow * 0.3, c, s)));
     });
-    drawFin(ctx, out, inn, [0.25, 0.5, 0.75], C);
+    veils.push({ out, inn });
   });
 
   // Pectoral and pelvic fins: set low on each flank, they follow the roll a beat late.
@@ -93,8 +94,6 @@ export function drawKoi3D(ctx, k) {
       fins.push({ out, inn, front: depth > 0 });
     });
   });
-  fins.filter((f) => !f.front).forEach((f) => drawFin(ctx, f.out, f.inn, [0.3, 0.55, 0.8], C));
-
   // Dorsal fin: a ruffled membrane standing up from the back; seen from the side mid-roll.
   const dorsal = { tip: [], base: [], up: 0 };
   sec.slice(5, 14).forEach((q, i) => {
@@ -105,11 +104,31 @@ export function drawKoi3D(ctx, k) {
     dorsal.up += q.c;
   });
   const drawDorsal = () => drawFin(ctx, dorsal.tip, dorsal.base, [0.5], C);
+  const outline = [...sec.map((q) => at(q.p, q.ext)), ...sec.map((q) => at(q.p, -q.ext)).reverse()];
+
+  // An opaque backing in the header's ivory under every part of the fish (veils, fins, dorsal
+  // fin and body), so the translucent fins keep their look while nothing behind shows through:
+  // the whole koi sits above the header lettering.
+  ctx.fillStyle = C.backing;
+  ctx.strokeStyle = C.backing;
+  ctx.lineWidth = 1.6;
+  [...veils, ...fins, { out: dorsal.tip, inn: dorsal.base }].forEach((f) => {
+    ctx.beginPath();
+    smoothPath(ctx, [...f.out, ...[...f.inn].reverse()], true);
+    ctx.fill();
+    ctx.stroke();
+  });
+  ctx.beginPath();
+  smoothPath(ctx, outline, true);
+  ctx.fill();
+  ctx.stroke();
+
+  veils.forEach((f) => drawFin(ctx, f.out, f.inn, [0.25, 0.5, 0.75], C));
+  fins.filter((f) => !f.front).forEach((f) => drawFin(ctx, f.out, f.inn, [0.3, 0.55, 0.8], C));
   if (dorsal.up < 0) drawDorsal();
 
   // The body: rounded silhouette, then the pale belly as it turns into view, a rim of shade and a
   // soft sheen that slides across the back, so it always reads as volume, never as a flat cutout.
-  const outline = [...sec.map((q) => at(q.p, q.ext)), ...sec.map((q) => at(q.p, -q.ext)).reverse()];
   ctx.beginPath();
   smoothPath(ctx, outline, true);
   ctx.fillStyle = C.body;

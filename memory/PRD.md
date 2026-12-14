@@ -128,6 +128,7 @@ React (CRA/craco) + Tailwind + framer-motion + Lenis + react-helmet-async; FastA
 - Header koi entrance waits for page load + steady frames, then uses a smoothed time step (no start-up stutter). Roll variety: full roll alternates with a half roll (onto its back and back) or a slow side glide.
 - 2026-12-14: Header koi in front of header text (z-10). Rolls randomized (25% of crossings none; random timing/kind). Koi body now follows the live head position every frame (fixes slow-speed stepping at entry, all koi). Restored the missing outer platinum rim beneath the pavé near the chain ring in /emblem/pendant-pave.webp (Story of Two Lines) and the pavé photo (now local /emblem/pave-photo.webp); SW version bumped.
 - Header koi palette made solid (pre-mixed over ivory) so it visibly covers the header lettering; platinum rail in both pavé images thickened to match the adjacent rail.
+- Header koi: ivory backing under every part (veils, fins, dorsal, body) so the whole fish hides the lettering; fins back to delicate translucent look. Platinum rail redone from originals: swept from the existing rail's own pixels/shading along the pavé edge, composited behind the pavé (story image) / outside it (photo), ending tucked under the stones.
 - Box koi dive in at randomized heights across the logo; arrival radius covers turning circle so none loop.
 
 

@@ -20,7 +20,8 @@ export const BURGUNDY = {
   inkSoft: "rgba(66, 16, 31, 0.4)",
   // Solid (pre-mixed over ivory) so the koi passes in front of the header lettering and hides it.
   body: "rgb(152, 104, 117)",
-  fin: "rgba(196, 166, 173, 0.8)",
+  fin: "rgba(101, 28, 50, 0.3)",
+  backing: "#FAF8F4",
   finInk: "rgba(66, 16, 31, 0.6)",
   belly: "rgb(205, 162, 171)",
   sheen: "rgba(255, 236, 238, 0.2)",
