@@ -19,10 +19,11 @@ export const BURGUNDY = {
   ink: "rgba(66, 16, 31, 0.85)",
   inkSoft: "rgba(66, 16, 31, 0.4)",
   body: "rgba(101, 28, 50, 0.62)",
-  mark: "rgba(66, 16, 31, 0.5)",
   fin: "rgba(101, 28, 50, 0.2)",
   finInk: "rgba(66, 16, 31, 0.6)",
-  belly: "rgba(150, 70, 92, 0.5)",
+  belly: "rgba(168, 92, 112, 0.55)",
+  sheen: "rgba(255, 236, 238, 0.2)",
+  rim: "rgba(40, 8, 18, 0.2)",
 };
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const smooth = (p) => p * p * (3 - 2 * p);
@@ -31,7 +32,7 @@ const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Half-width of the body along its length (0 = snout, 1 = root of the tail), as seen from above.
 const PROFILE = [[0, 0.1], [0.04, 0.55], [0.14, 0.88], [0.3, 1], [0.46, 0.94], [0.62, 0.72], [0.78, 0.45], [0.9, 0.27], [1, 0.2]];
-const halfWidth = (s) => {
+export const halfWidth = (s) => {
   for (let i = 1; i < PROFILE.length; i += 1) {
     const [s1, w1] = PROFILE[i];
     const [s0, w0] = PROFILE[i - 1];
@@ -82,7 +83,7 @@ function along(k, d) {
 }
 
 // Points along the spine with their normals and a travelling body wave.
-function spine(k, from, to, n, wave) {
+export function spine(k, from, to, n, wave) {
   const pts = [];
   for (let i = 0; i <= n; i += 1) pts.push(along(k, k.L * (from + ((to - from) * i) / n)));
   return pts.map((p, i) => {
@@ -100,7 +101,7 @@ function spine(k, from, to, n, wave) {
 }
 
 /* ---------- drawing ---------- */
-const smoothPath = (ctx, pts, close) => {
+export const smoothPath = (ctx, pts, close) => {
   ctx.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length - 1; i += 1) {
     ctx.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
@@ -110,7 +111,7 @@ const smoothPath = (ctx, pts, close) => {
   if (close) ctx.closePath();
 };
 
-function drawFin(ctx, edgeOut, edgeIn, rays, C) {
+export function drawFin(ctx, edgeOut, edgeIn, rays, C) {
   ctx.beginPath();
   smoothPath(ctx, [...edgeOut, ...[...edgeIn].reverse()], true);
   ctx.fillStyle = C.fin;
@@ -138,14 +139,7 @@ export function drawKoi(ctx, k, ox, oy) {
   const body = spine(k, 0, 1, 14, wave);
   const tail = spine(k, 0.94, 1.85, 12, (s) => wave(Math.min(s, 1)) + Math.sin(fl * 1.15 - (s - 1) * 4.2) * L * 0.1 * (s - 0.94) ** 1.3);
   const C = k.pal || PINK;
-  // Barrel roll about the long axis: everything off the spine is foreshortened by cos(roll), and
-  // flips side as the fish turns over; the dorsal ridge swings across the body with sin(roll).
-  const roll = k.roll || 0;
-  const cr = Math.cos(roll);
-  const c = Math.sign(cr || 1) * Math.max(0.14, Math.abs(cr));
-  const sr = Math.sin(roll);
-  const P = (p, off) => [p.x + p.nx * off * c - ox, p.y + p.ny * off * c - oy];
-  const Q = (p, off) => [p.x + p.nx * off - ox, p.y + p.ny * off - oy];
+  const P = (p, off) => [p.x + p.nx * off - ox, p.y + p.ny * off - oy];
 
   ctx.save();
   ctx.globalAlpha = k.alpha;
@@ -185,13 +179,11 @@ export function drawKoi(ctx, k, ox, oy) {
   const right = body.map((p) => P(p, -W * halfWidth(p.s)));
   ctx.beginPath();
   smoothPath(ctx, [...left, ...[...right].reverse()], true);
-  ctx.fillStyle = cr < 0 && C.belly ? C.belly : C.body;
+  ctx.fillStyle = C.body;
   ctx.fill();
   ctx.save();
   ctx.clip();
   ctx.fillStyle = C.mark;
-  // Markings sit on the back: they slide off and fade as the fish rolls over to its belly.
-  ctx.globalAlpha = k.alpha * Math.max(0, cr);
   k.marks.forEach(([s, off, r]) => {
     const p = body[Math.round(s * 14)];
     const [mx, my] = P(p, off * W);
@@ -199,7 +191,6 @@ export function drawKoi(ctx, k, ox, oy) {
     ctx.ellipse(mx, my, r * W, r * W * 0.7, Math.atan2(p.ny, p.nx), 0, TAU);
     ctx.fill();
   });
-  ctx.globalAlpha = k.alpha;
   // Engraved scales: tiny arcs in rows down the back.
   ctx.strokeStyle = C.inkSoft;
   ctx.lineWidth = 0.45;
@@ -225,7 +216,7 @@ export function drawKoi(ctx, k, ox, oy) {
 
   // Dorsal fin: a fine ruffled ribbon running down the spine.
   ctx.beginPath();
-  smoothPath(ctx, body.slice(4, 12).map((p, i) => Q(p, Math.sin(fl * 2.2 - i * 0.9) * W * 0.16 * c + sr * W * halfWidth(p.s) * 0.9)), false);
+  smoothPath(ctx, body.slice(4, 12).map((p, i) => P(p, Math.sin(fl * 2.2 - i * 0.9) * W * 0.16)), false);
   ctx.strokeStyle = C.inkSoft;
   ctx.lineWidth = 0.7;
   ctx.stroke();
@@ -258,8 +249,7 @@ export function drawKoi(ctx, k, ox, oy) {
     const sway = Math.sin(fl * 1.4 + side) * 0.35;
     ctx.beginPath();
     ctx.moveTo(x0, y0);
-    const sc = side * c;
-    ctx.quadraticCurveTo(x0 + (fx * 0.3 + m.nx * sc) * W * 0.9, y0 + (fy * 0.3 + m.ny * sc) * W * 0.9, x0 + (fx * (0.2 + sway) + m.nx * sc * 1.6) * W, y0 + (fy * (0.2 + sway) + m.ny * sc * 1.6) * W);
+    ctx.quadraticCurveTo(x0 + (fx * 0.3 + m.nx * side) * W * 0.9, y0 + (fy * 0.3 + m.ny * side) * W * 0.9, x0 + (fx * (0.2 + sway) + m.nx * side * 1.6) * W, y0 + (fy * (0.2 + sway) + m.ny * side * 1.6) * W);
     ctx.stroke();
   });
   ctx.restore();

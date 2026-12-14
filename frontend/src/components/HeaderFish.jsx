@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useReducedMotion } from "framer-motion";
-import { BURGUNDY, clamp, drawBubble, drawKoi, rnd, smooth, swim } from "@/components/MigratingFish";
+import { BURGUNDY, clamp, drawBubble, rnd, smooth, swim } from "@/components/MigratingFish";
+import { drawKoi3D } from "@/components/koi3d";
 
 const TAU = Math.PI * 2;
 
@@ -17,19 +18,19 @@ function makeKoi(vw, h, rtl) {
     y,
     heading,
     base: heading,
-    speed: 40,
+    speed: 40 * Math.min(1, vw / 1440),
     ph: rnd(0, TAU),
     fl: rnd(0, TAU),
     seed: rnd(0, TAU),
     age: 0,
     alpha: 0,
-    roll: 0,
     rollDir: Math.random() < 0.5 ? -1 : 1,
     nextRoll: rnd(2.2, 3.6),
     rollEnd: 0,
+    rollDur: 1.6,
+    rollAct: 0,
     bubbleAt: 0.4,
     pal: BURGUNDY,
-    marks: Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => [rnd(0.2, 0.8), rnd(-0.5, 0.5), rnd(0.35, 0.7)]),
     hist: [{ x, y }, { x: x - Math.cos(heading) * L * 2.5, y }],
   };
 }
@@ -52,8 +53,10 @@ function Swim({ rtl }) {
     window.addEventListener("resize", size);
     const k = makeKoi(vw, h, rtl);
     const bubbles = [];
-    // A slow emergence, then an easy, continuous gain in pace across the page.
-    const cruise = clamp(vw / 7, 120, 230);
+    // A slow emergence, then an easy, continuous gain in pace. Speeds scale with the header's
+    // width, so a phone crossing takes as long, and feels as unhurried, as a desktop one.
+    const pace = () => Math.min(1, vw / 1440);
+    const cruise = () => clamp(vw / 7, 45, 230);
     let raf = 0;
     let last = performance.now();
     let t = 0;
@@ -73,27 +76,29 @@ function Swim({ rtl }) {
         const drift = 0.07 * Math.sin(k.age * 0.9 + k.seed) + 0.04 * Math.sin(k.age * 2.1 + k.seed * 2);
         const pull = clamp((h / 2 - k.y) / h, -0.2, 0.2);
         k.heading = k.base + drift * (rtl ? -1 : 1) + (rtl ? -pull : pull);
-        // The barrel roll: one full turn about the long axis, eased in and out, then onward.
+        // The barrel roll: one full turn about the long axis, travelling from head to tail.
         if (k.age > k.nextRoll && !k.rollEnd) {
           k.rollStart = k.age;
-          k.rollEnd = k.age + rnd(1.1, 1.5);
+          k.rollDur = rnd(1.5, 1.9);
+          k.rollEnd = k.age + k.rollDur;
         }
         if (k.rollEnd) {
-          const p = clamp((k.age - k.rollStart) / (k.rollEnd - k.rollStart));
-          k.roll = k.rollDir * TAU * smooth(smooth(p));
+          const p = clamp((k.age - k.rollStart) / (k.rollDur + 0.6));
+          k.rollAct = Math.sin(Math.PI * p);
           if (p >= 1) {
-            k.roll = 0;
+            k.rollAct = 0;
             k.rollEnd = 0;
             k.rollDir = Math.random() < 0.7 ? k.rollDir : -k.rollDir;
             k.nextRoll = k.age + rnd(2.8, 5.5);
           }
         }
-        const want = 40 + (cruise - 40) * smooth(clamp(k.age / 5)) * (k.rollEnd ? 1.15 : 1);
+        const v0 = 40 * pace();
+        const want = v0 + (cruise() - v0) * smooth(clamp(k.age / 5)) * (1 + 0.12 * k.rollAct);
         // Livelier bubbles during a roll, a lighter trickle otherwise.
         swim(k, want, dt, bubbles, t, k.rollEnd > 0 || Math.sin(k.age * 1.3 + k.seed) > 0.4);
         for (let i = bubbles.length - 1; i >= 0; i -= 1) if (t - bubbles[i].born > bubbles[i].life) bubbles.splice(i, 1);
         bubbles.forEach((b) => drawBubble(ctx, b, t - b.born, 0, 0));
-        drawKoi(ctx, k, 0, 0);
+        drawKoi3D(ctx, k);
       } else if (out) {
         // Gone from view: no more bubbles; the last ones rise and fade out.
         for (let i = bubbles.length - 1; i >= 0; i -= 1) if (t - bubbles[i].born > bubbles[i].life) bubbles.splice(i, 1);
